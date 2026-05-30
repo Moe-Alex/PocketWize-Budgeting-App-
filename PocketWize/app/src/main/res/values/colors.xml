@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pocket_bg">#FFF7FD</color>
+    <color name="pocket_teal">#35A394</color>
+    <color name="pocket_teal_dark">#23887C</color>
+    <color name="pocket_red">#DD2C2C</color>
+    <color name="pocket_text">#333333</color>
+    <color name="pocket_hint">#AAA3AA</color>
+    <color name="pocket_line">#5F5A60</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+    <color name="ic_launcher_background">#2A4E63</color>
+    <color name="pocket_dark_blue">#142B55</color>
+</resources>
+

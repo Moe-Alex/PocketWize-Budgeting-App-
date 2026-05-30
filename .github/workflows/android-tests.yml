@@ -1,0 +1,41 @@
+name: Android Automated Tests
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Run PocketWize Unit Tests and Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licences
+        run: yes | sdkmanager --licenses
+
+      - name: Give Gradle permission to run
+        working-directory: PocketWize
+        run: chmod +x ./gradlew
+
+      - name: Run local unit tests
+        working-directory: PocketWize
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build debug APK
+        working-directory: PocketWize
+        run: ./gradlew assembleDebug
