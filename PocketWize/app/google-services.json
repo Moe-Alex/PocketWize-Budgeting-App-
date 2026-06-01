@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "918561387449",
+    "project_id": "pocketwize-56277",
+    "storage_bucket": "pocketwize-56277.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:918561387449:android:051fb8772847ac584b3c68",
+        "android_client_info": {
+          "package_name": "com.example.pocketwize"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCd-2YahResAo552nIhuxTHHH3QmrfkQn8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

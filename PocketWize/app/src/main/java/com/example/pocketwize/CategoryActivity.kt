@@ -14,9 +14,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.pocketwize.firebase.FirebaseRepository
 
 class CategoryActivity : AppCompatActivity() {
 
+    private lateinit var firebaseRepository: FirebaseRepository
     private lateinit var binding: ActivityCategoryBinding
     private lateinit var database: PocketWizeDatabase
     private lateinit var sessionManager: SessionManager
@@ -29,6 +31,7 @@ class CategoryActivity : AppCompatActivity() {
 
         database = PocketWizeDatabase.getDatabase(this)
         sessionManager = SessionManager(this)
+        firebaseRepository = FirebaseRepository()
 
         binding.btnSaveCategory.setOnClickListener {
             saveCategory()
@@ -64,7 +67,13 @@ class CategoryActivity : AppCompatActivity() {
 
             val result = database.categoryDao().insertCategory(category)
 
-            Log.d("PocketWize", "Category saved with ID: $result")
+            val savedCategory = category.copy(
+                categoryId = result.toInt()
+            )
+
+            firebaseRepository.saveCategory(savedCategory)
+
+            Log.d("PocketWize", "Category saved locally and online with ID: $result")
 
             withContext(Dispatchers.Main) {
                 Toast.makeText(

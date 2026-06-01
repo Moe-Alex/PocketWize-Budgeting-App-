@@ -23,9 +23,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import android.util.Log
+import com.example.pocketwize.firebase.FirebaseRepository
 
 class ReportsActivity : AppCompatActivity() {
 
+    private lateinit var firebaseRepository: FirebaseRepository
     private lateinit var binding: ActivityReportsBinding
     private lateinit var database: PocketWizeDatabase
     private lateinit var sessionManager: SessionManager
@@ -41,6 +44,7 @@ class ReportsActivity : AppCompatActivity() {
 
         database = PocketWizeDatabase.getDatabase(this)
         sessionManager = SessionManager(this)
+        firebaseRepository = FirebaseRepository()
 
         binding.btnSelectReportStartDate.setOnClickListener {
             showDatePicker(isStartDate = true)
@@ -136,6 +140,16 @@ class ReportsActivity : AppCompatActivity() {
             )
 
             val categories = database.categoryDao().getCategoriesForUser(userId)
+
+            val firebaseExpenses = firebaseRepository.getExpensesForPeriod(
+                selectedStartDate,
+                selectedEndDate
+            )
+
+            Log.d(
+                "PocketWize",
+                "Firebase read successful. Online expenses found: ${firebaseExpenses.size}"
+            )
 
             val summaryText = buildSummaryText(expenses, totalSpent)
             val categoryTotalsText = buildCategoryTotalsText(categoryTotals)

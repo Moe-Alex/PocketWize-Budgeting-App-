@@ -11,9 +11,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.util.Patterns
+import com.example.pocketwize.firebase.FirebaseRepository
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.tasks.await
 
 class RegisterActivity : AppCompatActivity() {
 
+    private lateinit var auth: FirebaseAuth
+    private lateinit var firebaseRepository: FirebaseRepository
     private lateinit var binding: ActivityRegisterBinding
     private lateinit var database: PocketWizeDatabase
 
@@ -24,6 +30,8 @@ class RegisterActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         database = PocketWizeDatabase.getDatabase(this)
+        auth = FirebaseAuth.getInstance()
+        firebaseRepository = FirebaseRepository()
 
         binding.btnRegister.setOnClickListener {
             registerUser()
@@ -35,11 +43,16 @@ class RegisterActivity : AppCompatActivity() {
     }
 
     private fun registerUser() {
-        val username = binding.edtRegisterUsername.text.toString().trim()
+        val email = binding.edtRegisterUsername.text.toString().trim()
         val password = binding.edtRegisterPassword.text.toString().trim()
 
-        if (username.isEmpty()) {
-            binding.edtRegisterUsername.error = "Please enter a username"
+        if (email.isEmpty()) {
+            binding.edtRegisterUsername.error = "Please enter your email address"
+            return
+        }
+
+        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            binding.edtRegisterUsername.error = "Please enter a valid email address"
             return
         }
 
@@ -48,41 +61,50 @@ class RegisterActivity : AppCompatActivity() {
             return
         }
 
-        if (password.length < 4) {
-            binding.edtRegisterPassword.error = "Password must be at least 4 characters"
+        if (password.length < 6) {
+            binding.edtRegisterPassword.error = "Password must be at least 6 characters"
             return
         }
 
-        CoroutineScope(Dispatchers.IO).launch {
-            val existingUser = database.userDao().getUserByUsername(username)
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                auth.createUserWithEmailAndPassword(email, password).await()
 
-            if (existingUser != null) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(
-                        this@RegisterActivity,
-                        "Username already exists",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                val localUserId = withContext(Dispatchers.IO) {
+                    val existingUser = database.userDao().getUserByUsername(email)
+
+                    if (existingUser != null) {
+                        existingUser.userId
+                    } else {
+                        database.userDao().registerUser(
+                            User(
+                                username = email,
+                                password = "FirebaseAuth"
+                            )
+                        ).toInt()
+                    }
                 }
-                return@launch
-            }
 
-            val newUser = User(
-                username = username,
-                password = password
-            )
+                firebaseRepository.createOrUpdateUserProfile(email)
 
-            val result = database.userDao().registerUser(newUser)
+                Log.d("PocketWize", "Firebase user registered and local user ID is $localUserId")
 
-            Log.d("PocketWize", "User registered with ID: $result")
-
-            withContext(Dispatchers.Main) {
                 Toast.makeText(
                     this@RegisterActivity,
                     "Account created successfully",
                     Toast.LENGTH_SHORT
                 ).show()
+
                 finish()
+
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Firebase registration failed", e)
+
+                Toast.makeText(
+                    this@RegisterActivity,
+                    "Registration failed: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }

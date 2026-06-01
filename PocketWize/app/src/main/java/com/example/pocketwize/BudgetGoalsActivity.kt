@@ -17,9 +17,11 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import com.example.pocketwize.firebase.FirebaseRepository
 
 class BudgetGoalsActivity : AppCompatActivity() {
 
+    private lateinit var firebaseRepository: FirebaseRepository
     private lateinit var binding: ActivityBudgetGoalsBinding
     private lateinit var database: PocketWizeDatabase
     private lateinit var sessionManager: SessionManager
@@ -34,6 +36,7 @@ class BudgetGoalsActivity : AppCompatActivity() {
 
         database = PocketWizeDatabase.getDatabase(this)
         sessionManager = SessionManager(this)
+        firebaseRepository = FirebaseRepository()
 
         // Default to the current month, but the user can change it.
         selectedMonthYear = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
@@ -141,7 +144,13 @@ class BudgetGoalsActivity : AppCompatActivity() {
         CoroutineScope(Dispatchers.IO).launch {
             val result = database.budgetGoalDao().insertGoal(goal)
 
-            Log.d("PocketWize", "Budget goal saved with ID: $result")
+            val savedGoal = goal.copy(
+                goalId = result.toInt()
+            )
+
+            firebaseRepository.saveBudgetGoal(savedGoal)
+
+            Log.d("PocketWize", "Budget goal saved locally and online with ID: $result")
 
             withContext(Dispatchers.Main) {
                 Toast.makeText(

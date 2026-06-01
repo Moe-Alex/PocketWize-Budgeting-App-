@@ -19,9 +19,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import com.example.pocketwize.firebase.FirebaseRepository
 
 class AddExpenseActivity : AppCompatActivity() {
 
+    private lateinit var firebaseRepository: FirebaseRepository
     private lateinit var binding: ActivityAddExpenseBinding
     private lateinit var database: PocketWizeDatabase
     private lateinit var sessionManager: SessionManager
@@ -63,6 +65,7 @@ class AddExpenseActivity : AppCompatActivity() {
 
         database = PocketWizeDatabase.getDatabase(this)
         sessionManager = SessionManager(this)
+        firebaseRepository = FirebaseRepository()
 
         loadCategories()
 
@@ -264,7 +267,16 @@ class AddExpenseActivity : AppCompatActivity() {
         CoroutineScope(Dispatchers.IO).launch {
             val result = database.expenseDao().insertExpense(expense)
 
-            Log.d("PocketWize", "Expense saved with ID: $result")
+            val savedExpense = expense.copy(
+                expenseId = result.toInt()
+            )
+
+            firebaseRepository.saveExpense(
+                expense = savedExpense,
+                categoryName = selectedCategory.name
+            )
+
+            Log.d("PocketWize", "Expense saved locally and online with ID: $result")
 
             withContext(Dispatchers.Main) {
                 Toast.makeText(
