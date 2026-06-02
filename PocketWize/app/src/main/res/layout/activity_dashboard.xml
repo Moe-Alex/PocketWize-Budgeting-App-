@@ -90,6 +90,64 @@
                 android:textSize="14sp" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/monthlySummaryCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/bg_dashboard_card"
+            android:orientation="vertical"
+            android:padding="22dp">
+
+            <TextView
+                android:id="@+id/txtMonthlySummaryTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Monthly Summary"
+                android:textColor="@color/pocket_text"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtMonthlySummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:lineSpacingExtra="6dp"
+                android:text="This Month\nTotal Spent: R0.00\nExpenses Logged: 0\nTop Category: None"
+                android:textColor="@color/pocket_text"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/categoryBalanceCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:background="@drawable/bg_dashboard_card"
+            android:orientation="vertical"
+            android:padding="22dp">
+
+            <TextView
+                android:id="@+id/txtCategoryBalanceTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Remaining Balance Per Category"
+                android:textColor="@color/pocket_text"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtCategoryBalance"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:lineSpacingExtra="6dp"
+                android:text="Set category limits to view remaining balances."
+                android:textColor="@color/pocket_text"
+                android:textSize="16sp" />
+        </LinearLayout>
+
         <TextView
             android:id="@+id/txtQuickActions"
             android:layout_width="wrap_content"

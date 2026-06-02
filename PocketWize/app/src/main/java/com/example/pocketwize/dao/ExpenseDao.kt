@@ -56,4 +56,28 @@ interface ExpenseDao {
         startDate: String,
         endDate: String
     ): List<CategoryTotal>
+
+    @Query("""
+        SELECT COUNT(*) FROM expenses
+        WHERE userId = :userId
+        AND date BETWEEN :startDate AND :endDate
+    """)
+    suspend fun getExpenseCountForPeriod(
+        userId: Int,
+        startDate: String,
+        endDate: String
+    ): Int
+
+    @Query("""
+        SELECT SUM(amount) FROM expenses
+        WHERE userId = :userId
+        AND categoryId = :categoryId
+        AND date BETWEEN :startDate AND :endDate
+    """)
+    suspend fun getTotalSpentForCategoryPeriod(
+        userId: Int,
+        categoryId: Int,
+        startDate: String,
+        endDate: String
+    ): Double?
 }
