@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Log
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -14,6 +15,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.example.pocketwize.data.PocketWizeDatabase
 import com.example.pocketwize.databinding.ActivityReportsBinding
+import com.example.pocketwize.firebase.FirebaseRepository
 import com.example.pocketwize.model.Category
 import com.example.pocketwize.model.CategoryTotal
 import com.example.pocketwize.model.Expense
@@ -23,8 +25,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
-import android.util.Log
-import com.example.pocketwize.firebase.FirebaseRepository
 
 class ReportsActivity : AppCompatActivity() {
 
@@ -141,6 +141,30 @@ class ReportsActivity : AppCompatActivity() {
 
             val categories = database.categoryDao().getCategoriesForUser(userId)
 
+            val startMonth = selectedStartDate.substring(0, 7)
+            val endMonth = selectedEndDate.substring(0, 7)
+
+            val selectedMonth = if (startMonth == endMonth) {
+                startMonth
+            } else {
+                "$startMonth to $endMonth"
+            }
+
+            val startGoal = database.budgetGoalDao().getGoalForMonth(userId, startMonth)
+            val endGoal = database.budgetGoalDao().getGoalForMonth(userId, endMonth)
+
+            val minimumGoal = if (startMonth == endMonth) {
+                startGoal?.minimumGoal ?: 0.0
+            } else {
+                ((startGoal?.minimumGoal ?: 0.0) + (endGoal?.minimumGoal ?: 0.0)) / 2
+            }
+
+            val maximumGoal = if (startMonth == endMonth) {
+                startGoal?.maximumGoal ?: 0.0
+            } else {
+                ((startGoal?.maximumGoal ?: 0.0) + (endGoal?.maximumGoal ?: 0.0)) / 2
+            }
+
             val firebaseExpenses = firebaseRepository.getExpensesForPeriod(
                 selectedStartDate,
                 selectedEndDate
@@ -153,13 +177,120 @@ class ReportsActivity : AppCompatActivity() {
 
             val summaryText = buildSummaryText(expenses, totalSpent)
             val categoryTotalsText = buildCategoryTotalsText(categoryTotals)
+            val progressText = buildGoalProgressText(
+                totalSpent,
+                minimumGoal,
+                maximumGoal,
+                selectedMonth
+            )
 
             withContext(Dispatchers.Main) {
                 binding.txtReportSummary.text = summaryText
                 binding.txtCategoryTotals.text = categoryTotalsText
+                binding.txtGoalProgress.text = progressText
+
+                binding.spendingGoalsGraph.setGraphData(
+                    categoryTotals,
+                    minimumGoal,
+                    maximumGoal,
+                    selectedMonth
+                )
+
+                binding.txtSelectedCategoryGoal.text =
+                    "Tap a category bar to view its spending and suggested goal range."
+
+                binding.spendingGoalsGraph.setOnCategoryClickListener { category ->
+
+                    val categoryPercentage = if (totalSpent > 0.0) {
+                        category.totalAmount / totalSpent
+                    } else {
+                        0.0
+                    }
+
+                    val categoryMinimumGoal = minimumGoal * categoryPercentage
+                    val categoryMaximumGoal = maximumGoal * categoryPercentage
+
+                    val categoryStatus = when {
+                        minimumGoal <= 0.0 && maximumGoal <= 0.0 ->
+                            "No goal has been set for this selected period."
+
+                        category.totalAmount < categoryMinimumGoal ->
+                            "This category is below its suggested goal range."
+
+                        category.totalAmount in categoryMinimumGoal..categoryMaximumGoal ->
+                            "This category is within its suggested goal range."
+
+                        else ->
+                            "This category is above its suggested goal range."
+                    }
+
+                    binding.txtSelectedCategoryGoal.text =
+                        "Selected Category: ${category.categoryName}\n\n" +
+                                "Goal Period: $selectedMonth\n" +
+                                "Category Spending: R${String.format("%.2f", category.totalAmount)}\n\n" +
+                                "Period Minimum Goal: R${String.format("%.2f", minimumGoal)}\n" +
+                                "Period Maximum Goal: R${String.format("%.2f", maximumGoal)}\n\n" +
+                                "Suggested Category Minimum: R${String.format("%.2f", categoryMinimumGoal)}\n" +
+                                "Suggested Category Maximum: R${String.format("%.2f", categoryMaximumGoal)}\n\n" +
+                                "Status: $categoryStatus"
+                }
+
+                updateGoalProgressBar(totalSpent, maximumGoal)
+
                 buildExpenseBlocks(expenses, categories)
             }
         }
+    }
+
+    private fun buildGoalProgressText(
+        totalSpent: Double,
+        minimumGoal: Double,
+        maximumGoal: Double,
+        selectedMonth: String
+    ): String {
+        if (minimumGoal <= 0.0 && maximumGoal <= 0.0) {
+            return "Period: $selectedMonth\n\n" +
+                    "No budget goal has been set for this selected period."
+        }
+
+        return when {
+            totalSpent < minimumGoal -> {
+                "Period: $selectedMonth\n\n" +
+                        "You are below your minimum spending goal.\n\n" +
+                        "Total spent: R${String.format("%.2f", totalSpent)}\n" +
+                        "Minimum goal: R${String.format("%.2f", minimumGoal)}\n" +
+                        "Maximum goal: R${String.format("%.2f", maximumGoal)}\n\n" +
+                        "Status: You are spending less than your planned minimum."
+            }
+
+            totalSpent in minimumGoal..maximumGoal -> {
+                "Period: $selectedMonth\n\n" +
+                        "You are staying within your spending goals.\n\n" +
+                        "Total spent: R${String.format("%.2f", totalSpent)}\n" +
+                        "Minimum goal: R${String.format("%.2f", minimumGoal)}\n" +
+                        "Maximum goal: R${String.format("%.2f", maximumGoal)}\n\n" +
+                        "Status: Good progress. You are between your minimum and maximum goals."
+            }
+
+            else -> {
+                "Period: $selectedMonth\n\n" +
+                        "You are above your maximum spending goal.\n\n" +
+                        "Total spent: R${String.format("%.2f", totalSpent)}\n" +
+                        "Minimum goal: R${String.format("%.2f", minimumGoal)}\n" +
+                        "Maximum goal: R${String.format("%.2f", maximumGoal)}\n\n" +
+                        "Status: You have gone over your maximum goal."
+            }
+        }
+    }
+
+    private fun updateGoalProgressBar(totalSpent: Double, maximumGoal: Double) {
+        if (maximumGoal <= 0.0) {
+            binding.progressGoalStatus.progress = 0
+            return
+        }
+
+        val progress = ((totalSpent / maximumGoal) * 100).toInt().coerceIn(0, 100)
+        binding.progressGoalStatus.progress = progress
     }
 
     private fun buildSummaryText(
@@ -229,22 +360,12 @@ class ReportsActivity : AppCompatActivity() {
                 "Photo attached"
             }
 
-            val dateText = createReportLine("Date: ${expense.date}", false)
-            val categoryText = createReportLine("Category: $categoryName", false)
-            val amountText = createReportLine(
-                "Amount: R${String.format("%.2f", expense.amount)}",
-                true
-            )
-            val timeText = createReportLine("Time: ${expense.startTime} - ${expense.endTime}", false)
-            val descriptionText = createReportLine("Description: ${expense.description}", false)
-            val receiptText = createReportLine("Receipt: $receiptStatus", false)
-
-            expenseBlock.addView(dateText)
-            expenseBlock.addView(categoryText)
-            expenseBlock.addView(amountText)
-            expenseBlock.addView(timeText)
-            expenseBlock.addView(descriptionText)
-            expenseBlock.addView(receiptText)
+            expenseBlock.addView(createReportLine("Date: ${expense.date}", false))
+            expenseBlock.addView(createReportLine("Category: $categoryName", false))
+            expenseBlock.addView(createReportLine("Amount: R${String.format("%.2f", expense.amount)}", true))
+            expenseBlock.addView(createReportLine("Time: ${expense.startTime} - ${expense.endTime}", false))
+            expenseBlock.addView(createReportLine("Description: ${expense.description}", false))
+            expenseBlock.addView(createReportLine("Receipt: $receiptStatus", false))
 
             if (!expense.photoUri.isNullOrEmpty()) {
                 val downloadButton = Button(this)

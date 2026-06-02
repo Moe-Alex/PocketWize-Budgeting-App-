@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:gravity="center"
-            android:text="Review your spending by date and category."
+            android:text="View your spending graph, category totals, and goal progress."
             android:textColor="@color/pocket_hint"
             android:textSize="15sp" />
 
@@ -131,6 +131,75 @@
             android:textColor="@color/white"
             android:textSize="16sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtGraphTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="38dp"
+            android:text="Spending Graph"
+            android:textColor="@color/pocket_text"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtGraphInstruction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Tap a category bar to view the spending and goals for that month."
+            android:textColor="@color/pocket_hint"
+            android:textSize="14sp" />
+
+        <com.example.pocketwize.SpendingGoalsGraphView
+            android:id="@+id/spendingGoalsGraph"
+            android:layout_width="match_parent"
+            android:layout_height="360dp"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_form_card" />
+
+        <TextView
+            android:id="@+id/txtSelectedCategoryGoal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_form_card"
+            android:lineSpacingExtra="6dp"
+            android:padding="18dp"
+            android:text="Tap a category bar to view its spending and monthly goals."
+            android:textColor="@color/pocket_text"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/txtGoalProgressTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="30dp"
+            android:text="Monthly Goal Progress"
+            android:textColor="@color/pocket_text"
+            android:textSize="21sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtGoalProgress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_form_card"
+            android:lineSpacingExtra="6dp"
+            android:padding="18dp"
+            android:text="Generate a report to see your monthly goal progress."
+            android:textColor="@color/pocket_text"
+            android:textSize="16sp" />
+
+        <ProgressBar
+            android:id="@+id/progressGoalStatus"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:layout_marginTop="14dp"
+            android:max="100"
+            android:progress="0" />
 
         <TextView
             android:id="@+id/txtReportResultsTitle"
