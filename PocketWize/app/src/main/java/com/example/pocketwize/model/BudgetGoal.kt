@@ -1,15 +1,10 @@
 package com.example.pocketwize.model
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-
-@Entity(tableName = "budget_goals")
 data class BudgetGoal(
-    @PrimaryKey(autoGenerate = true)
-    val goalId: Int = 0,
-
-    val userId: Int,
-    val minimumGoal: Double,
-    val maximumGoal: Double,
-    val monthYear: String
+    val goalId: String = "",
+    val userId: String = "",
+    val minimumGoal: Double = 0.0,
+    val maximumGoal: Double = 0.0,
+    val monthYear: String = "",
+    val createdAt: Long = 0L
 )

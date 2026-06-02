@@ -2,12 +2,14 @@ package com.example.pocketwize
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.example.pocketwize.data.PocketWizeDatabase
 import com.example.pocketwize.databinding.ActivityDashboardBinding
+import com.example.pocketwize.firebase.FirebaseRepository
 import com.example.pocketwize.model.CategoryTotal
 import com.example.pocketwize.utils.SessionManager
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -22,7 +24,7 @@ class DashboardActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDashboardBinding
     private lateinit var sessionManager: SessionManager
-    private lateinit var database: PocketWizeDatabase
+    private lateinit var firebaseRepository: FirebaseRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,17 +33,21 @@ class DashboardActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         sessionManager = SessionManager(this)
-        database = PocketWizeDatabase.getDatabase(this)
+        firebaseRepository = FirebaseRepository()
 
         if (!sessionManager.isLoggedIn()) {
             Toast.makeText(this, "Please log in first", Toast.LENGTH_SHORT).show()
-            startActivity(Intent(this, MainActivity::class.java))
+
+            val intent = Intent(this, MainActivity::class.java)
+            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            startActivity(intent)
+
             finish()
             return
         }
 
-        val username = sessionManager.getUsername()
-        binding.txtWelcome.text = "Welcome, $username"
+        val email = sessionManager.getEmail()
+        binding.txtWelcome.text = "Welcome, $email"
 
         binding.btnCreateCategory.setOnClickListener {
             startActivity(Intent(this, CategoryActivity::class.java))
@@ -60,12 +66,15 @@ class DashboardActivity : AppCompatActivity() {
         }
 
         binding.btnLogout.setOnClickListener {
+            FirebaseAuth.getInstance().signOut()
             sessionManager.clearSession()
+
             Toast.makeText(this, "Logged out", Toast.LENGTH_SHORT).show()
 
             val intent = Intent(this, MainActivity::class.java)
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             startActivity(intent)
+
             finish()
         }
 
@@ -81,58 +90,74 @@ class DashboardActivity : AppCompatActivity() {
     }
 
     private fun loadDashboardInsights() {
-        val userId = sessionManager.getUserId()
-
-        if (userId == -1) {
-            binding.txtMonthlySummary.text =
-                "This Month\nTotal Spent: R0.00\nExpenses Logged: 0\nTop Category: None"
-
-            binding.txtCategoryBalance.text =
-                "Please log in again to view category balances."
-            return
-        }
-
         val currentMonth = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
         val startDate = "$currentMonth-01"
         val endDate = getLastDateOfMonth(currentMonth)
 
         CoroutineScope(Dispatchers.IO).launch {
-            val totalSpent = database.expenseDao()
-                .getTotalSpentForPeriod(userId, startDate, endDate) ?: 0.0
+            try {
+                val totalSpent = firebaseRepository.getTotalSpentForPeriod(
+                    startDate = startDate,
+                    endDate = endDate
+                )
 
-            val expenseCount = database.expenseDao()
-                .getExpenseCountForPeriod(userId, startDate, endDate)
+                val expenseCount = firebaseRepository.getExpenseCountForPeriod(
+                    startDate = startDate,
+                    endDate = endDate
+                )
 
-            val categoryTotals = database.expenseDao()
-                .getCategoryTotalsForPeriod(userId, startDate, endDate)
+                val categoryTotals = firebaseRepository.getCategoryTotalsForPeriod(
+                    startDate = startDate,
+                    endDate = endDate
+                )
 
-            val categoryLimits = database.categoryBudgetLimitDao()
-                .getLimitsForMonth(userId, currentMonth)
+                val categoryLimits = firebaseRepository.getCategoryLimitsForMonth(
+                    monthYear = currentMonth
+                )
 
-            val monthlySummaryText = buildMonthlySummaryText(
-                currentMonth = currentMonth,
-                totalSpent = totalSpent,
-                expenseCount = expenseCount,
-                categoryTotals = categoryTotals
-            )
+                val monthlySummaryText = buildMonthlySummaryText(
+                    currentMonth = currentMonth,
+                    totalSpent = totalSpent,
+                    expenseCount = expenseCount,
+                    categoryTotals = categoryTotals
+                )
 
-            val categoryBalanceText = buildCategoryBalanceText(
-                userId = userId,
-                currentMonth = currentMonth,
-                startDate = startDate,
-                endDate = endDate,
-                categoryLimits = categoryLimits
-            )
+                val categoryBalanceText = buildCategoryBalanceText(
+                    currentMonth = currentMonth,
+                    startDate = startDate,
+                    endDate = endDate,
+                    categoryLimits = categoryLimits
+                )
 
-            withContext(Dispatchers.Main) {
-                binding.txtMonthlySummary.text = monthlySummaryText
-                binding.txtCategoryBalance.text = categoryBalanceText
+                Log.d(
+                    "PocketWize",
+                    "Dashboard data loaded from Firebase for $currentMonth"
+                )
+
+                withContext(Dispatchers.Main) {
+                    binding.txtMonthlySummary.text = monthlySummaryText
+                    binding.txtCategoryBalance.text = categoryBalanceText
+                }
+
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Could not load dashboard data from Firebase", e)
+
+                withContext(Dispatchers.Main) {
+                    binding.txtMonthlySummary.text =
+                        "This Month: $currentMonth\n" +
+                                "Total Spent: R0.00\n" +
+                                "Expenses Logged: 0\n" +
+                                "Top Category: None"
+
+                    binding.txtCategoryBalance.text =
+                        "Could not load dashboard data from Firebase.\n\n" +
+                                "Please check your internet connection and try again."
+                }
             }
         }
     }
 
     private suspend fun buildCategoryBalanceText(
-        userId: Int,
         currentMonth: String,
         startDate: String,
         endDate: String,
@@ -146,13 +171,11 @@ class DashboardActivity : AppCompatActivity() {
         val builder = StringBuilder()
 
         for (limit in categoryLimits) {
-            val categorySpent = database.expenseDao()
-                .getTotalSpentForCategoryPeriod(
-                    userId = userId,
-                    categoryId = limit.categoryId,
-                    startDate = startDate,
-                    endDate = endDate
-                ) ?: 0.0
+            val categorySpent = firebaseRepository.getTotalSpentForCategoryPeriod(
+                categoryId = limit.categoryId,
+                startDate = startDate,
+                endDate = endDate
+            )
 
             val remaining = limit.limitAmount - categorySpent
 

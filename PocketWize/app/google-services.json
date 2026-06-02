@@ -1,13 +1,14 @@
 {
   "project_info": {
     "project_number": "918561387449",
+    "firebase_url": "https://pocketwize-56277-default-rtdb.firebaseio.com",
     "project_id": "pocketwize-56277",
     "storage_bucket": "pocketwize-56277.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:918561387449:android:051fb8772847ac584b3c68",
+        "mobilesdk_app_id": "1:918561387449:android:1a645a2264761d7f4b3c68",
         "android_client_info": {
           "package_name": "com.example.pocketwize"
         }

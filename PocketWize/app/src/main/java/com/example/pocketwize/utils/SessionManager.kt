@@ -1,6 +1,7 @@
 package com.example.pocketwize.utils
 
 import android.content.Context
+import com.google.firebase.auth.FirebaseAuth
 
 class SessionManager(context: Context) {
 
@@ -9,20 +10,15 @@ class SessionManager(context: Context) {
         Context.MODE_PRIVATE
     )
 
-    fun saveUser(userId: Int, username: String, firebaseUid: String) {
+    fun saveUser(email: String, firebaseUid: String) {
         sharedPreferences.edit()
-            .putInt("USER_ID", userId)
-            .putString("USERNAME", username)
+            .putString("EMAIL", email)
             .putString("FIREBASE_UID", firebaseUid)
             .apply()
     }
 
-    fun getUserId(): Int {
-        return sharedPreferences.getInt("USER_ID", -1)
-    }
-
-    fun getUsername(): String {
-        return sharedPreferences.getString("USERNAME", "") ?: ""
+    fun getEmail(): String {
+        return sharedPreferences.getString("EMAIL", "") ?: ""
     }
 
     fun getFirebaseUid(): String {
@@ -34,6 +30,7 @@ class SessionManager(context: Context) {
     }
 
     fun isLoggedIn(): Boolean {
-        return getUserId() != -1 && getFirebaseUid().isNotEmpty()
+        return FirebaseAuth.getInstance().currentUser != null &&
+                getFirebaseUid().isNotEmpty()
     }
 }

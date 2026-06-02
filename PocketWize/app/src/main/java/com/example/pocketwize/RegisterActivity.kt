@@ -2,18 +2,15 @@ package com.example.pocketwize
 
 import android.os.Bundle
 import android.util.Log
+import android.util.Patterns
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.example.pocketwize.data.PocketWizeDatabase
 import com.example.pocketwize.databinding.ActivityRegisterBinding
-import com.example.pocketwize.model.User
+import com.example.pocketwize.firebase.FirebaseRepository
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import android.util.Patterns
-import com.example.pocketwize.firebase.FirebaseRepository
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.tasks.await
 
 class RegisterActivity : AppCompatActivity() {
@@ -21,7 +18,6 @@ class RegisterActivity : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
     private lateinit var firebaseRepository: FirebaseRepository
     private lateinit var binding: ActivityRegisterBinding
-    private lateinit var database: PocketWizeDatabase
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,7 +25,6 @@ class RegisterActivity : AppCompatActivity() {
         binding = ActivityRegisterBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        database = PocketWizeDatabase.getDatabase(this)
         auth = FirebaseAuth.getInstance()
         firebaseRepository = FirebaseRepository()
 
@@ -69,29 +64,13 @@ class RegisterActivity : AppCompatActivity() {
         CoroutineScope(Dispatchers.Main).launch {
             try {
                 auth.createUserWithEmailAndPassword(email, password).await()
-
-                val localUserId = withContext(Dispatchers.IO) {
-                    val existingUser = database.userDao().getUserByUsername(email)
-
-                    if (existingUser != null) {
-                        existingUser.userId
-                    } else {
-                        database.userDao().registerUser(
-                            User(
-                                username = email,
-                                password = "FirebaseAuth"
-                            )
-                        ).toInt()
-                    }
-                }
-
                 firebaseRepository.createOrUpdateUserProfile(email)
 
-                Log.d("PocketWize", "Firebase user registered and local user ID is $localUserId")
+                Log.d("PocketWize", "Firebase account registered for $email")
 
                 Toast.makeText(
                     this@RegisterActivity,
-                    "Account created successfully",
+                    "Account created successfully. You can now log in.",
                     Toast.LENGTH_SHORT
                 ).show()
 

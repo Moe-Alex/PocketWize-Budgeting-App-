@@ -1,16 +1,11 @@
 package com.example.pocketwize.model
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-
-@Entity(tableName = "category_budget_limits")
 data class CategoryBudgetLimit(
-    @PrimaryKey(autoGenerate = true)
-    val limitId: Int = 0,
-
-    val userId: Int,
-    val categoryId: Int,
-    val categoryName: String,
-    val monthYear: String,
-    val limitAmount: Double
+    val limitId: String = "",
+    val userId: String = "",
+    val categoryId: String = "",
+    val categoryName: String = "",
+    val monthYear: String = "",
+    val limitAmount: Double = 0.0,
+    val createdAt: Long = 0L
 )

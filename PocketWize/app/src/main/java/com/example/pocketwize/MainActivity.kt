@@ -3,19 +3,16 @@ package com.example.pocketwize
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import android.util.Patterns
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.example.pocketwize.data.PocketWizeDatabase
 import com.example.pocketwize.databinding.ActivityMainBinding
+import com.example.pocketwize.firebase.FirebaseRepository
 import com.example.pocketwize.utils.SessionManager
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import android.util.Patterns
-import com.example.pocketwize.firebase.FirebaseRepository
-import com.example.pocketwize.model.User
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.tasks.await
 
 class MainActivity : AppCompatActivity() {
@@ -23,7 +20,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
     private lateinit var firebaseRepository: FirebaseRepository
     private lateinit var binding: ActivityMainBinding
-    private lateinit var database: PocketWizeDatabase
     private lateinit var sessionManager: SessionManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,18 +28,22 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        database = PocketWizeDatabase.getDatabase(this)
-        sessionManager = SessionManager(this)
         auth = FirebaseAuth.getInstance()
         firebaseRepository = FirebaseRepository()
+        sessionManager = SessionManager(this)
+
+        if (auth.currentUser != null && sessionManager.isLoggedIn()) {
+            startActivity(Intent(this, DashboardActivity::class.java))
+            finish()
+            return
+        }
 
         binding.btnLogin.setOnClickListener {
             loginUser()
         }
 
         binding.btnCreateAccount.setOnClickListener {
-            val intent = Intent(this, RegisterActivity::class.java)
-            startActivity(intent)
+            startActivity(Intent(this, RegisterActivity::class.java))
         }
     }
 
@@ -74,31 +74,16 @@ class MainActivity : AppCompatActivity() {
                 if (firebaseUid.isEmpty()) {
                     Toast.makeText(
                         this@MainActivity,
-                        "Firebase login failed. Please try again.",
+                        "Login failed. Please try again.",
                         Toast.LENGTH_LONG
                     ).show()
                     return@launch
                 }
 
-                val localUserId = withContext(Dispatchers.IO) {
-                    val existingUser = database.userDao().getUserByUsername(email)
-
-                    if (existingUser != null) {
-                        existingUser.userId
-                    } else {
-                        database.userDao().registerUser(
-                            User(
-                                username = email,
-                                password = "FirebaseAuth"
-                            )
-                        ).toInt()
-                    }
-                }
-
                 firebaseRepository.createOrUpdateUserProfile(email)
-                sessionManager.saveUser(localUserId, email, firebaseUid)
+                sessionManager.saveUser(email, firebaseUid)
 
-                Log.d("PocketWize", "Logged in Firebase user: $email")
+                Log.d("PocketWize", "Firebase login successful for $email")
 
                 Toast.makeText(
                     this@MainActivity,
@@ -106,8 +91,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
 
-                val intent = Intent(this@MainActivity, DashboardActivity::class.java)
-                startActivity(intent)
+                startActivity(Intent(this@MainActivity, DashboardActivity::class.java))
                 finish()
 
             } catch (e: Exception) {

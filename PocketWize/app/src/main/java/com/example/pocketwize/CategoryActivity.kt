@@ -6,22 +6,17 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.example.pocketwize.data.PocketWizeDatabase
 import com.example.pocketwize.databinding.ActivityCategoryBinding
-import com.example.pocketwize.model.Category
-import com.example.pocketwize.utils.SessionManager
+import com.example.pocketwize.firebase.FirebaseRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.example.pocketwize.firebase.FirebaseRepository
 
 class CategoryActivity : AppCompatActivity() {
 
     private lateinit var firebaseRepository: FirebaseRepository
     private lateinit var binding: ActivityCategoryBinding
-    private lateinit var database: PocketWizeDatabase
-    private lateinit var sessionManager: SessionManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,8 +24,6 @@ class CategoryActivity : AppCompatActivity() {
         binding = ActivityCategoryBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        database = PocketWizeDatabase.getDatabase(this)
-        sessionManager = SessionManager(this)
         firebaseRepository = FirebaseRepository()
 
         binding.btnSaveCategory.setOnClickListener {
@@ -46,13 +39,6 @@ class CategoryActivity : AppCompatActivity() {
 
     private fun saveCategory() {
         val categoryName = binding.edtCategoryName.text.toString().trim()
-        val userId = sessionManager.getUserId()
-
-        if (userId == -1) {
-            Toast.makeText(this, "Please log in again", Toast.LENGTH_SHORT).show()
-            finish()
-            return
-        }
 
         if (categoryName.isEmpty()) {
             binding.edtCategoryName.error = "Please enter a category name"
@@ -60,55 +46,59 @@ class CategoryActivity : AppCompatActivity() {
         }
 
         CoroutineScope(Dispatchers.IO).launch {
-            val category = Category(
-                userId = userId,
-                name = categoryName
-            )
+            try {
+                firebaseRepository.saveCategory(categoryName)
 
-            val result = database.categoryDao().insertCategory(category)
+                Log.d("PocketWize", "Category saved to Firebase Realtime Database: $categoryName")
 
-            val savedCategory = category.copy(
-                categoryId = result.toInt()
-            )
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@CategoryActivity,
+                        "Category saved online",
+                        Toast.LENGTH_SHORT
+                    ).show()
 
-            firebaseRepository.saveCategory(savedCategory)
+                    binding.edtCategoryName.text.clear()
+                    loadCategories()
+                }
 
-            Log.d("PocketWize", "Category saved locally and online with ID: $result")
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Could not save category to Firebase", e)
 
-            withContext(Dispatchers.Main) {
-                Toast.makeText(
-                    this@CategoryActivity,
-                    "Category saved",
-                    Toast.LENGTH_SHORT
-                ).show()
-
-                binding.edtCategoryName.text.clear()
-                loadCategories()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@CategoryActivity,
+                        "Could not save category: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
 
     private fun loadCategories() {
-        val userId = sessionManager.getUserId()
-
-        if (userId == -1) {
-            binding.layoutCategoryCards.removeAllViews()
-            addInfoCard("Please log in again.")
-            return
-        }
-
         CoroutineScope(Dispatchers.IO).launch {
-            val categories = database.categoryDao().getCategoriesForUser(userId)
+            try {
+                val categories = firebaseRepository.getCategories()
 
-            withContext(Dispatchers.Main) {
-                binding.layoutCategoryCards.removeAllViews()
+                withContext(Dispatchers.Main) {
+                    binding.layoutCategoryCards.removeAllViews()
 
-                if (categories.isEmpty()) {
-                    addInfoCard("No categories saved yet.")
-                } else {
-                    categories.forEach { category ->
-                        addCategoryCard(category.name)
+                    if (categories.isEmpty()) {
+                        addInfoCard("No categories saved yet.")
+                    } else {
+                        categories.forEach { category ->
+                            addCategoryCard(category.name)
+                        }
                     }
+                }
+
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Could not load categories from Firebase", e)
+
+                withContext(Dispatchers.Main) {
+                    binding.layoutCategoryCards.removeAllViews()
+                    addInfoCard("Could not load categories from Firebase.")
                 }
             }
         }

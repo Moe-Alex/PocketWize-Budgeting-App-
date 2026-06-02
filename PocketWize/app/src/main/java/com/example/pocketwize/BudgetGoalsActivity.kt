@@ -6,13 +6,9 @@ import android.util.Log
 import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.example.pocketwize.data.PocketWizeDatabase
 import com.example.pocketwize.databinding.ActivityBudgetGoalsBinding
 import com.example.pocketwize.firebase.FirebaseRepository
-import com.example.pocketwize.model.BudgetGoal
 import com.example.pocketwize.model.Category
-import com.example.pocketwize.model.CategoryBudgetLimit
-import com.example.pocketwize.utils.SessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,8 +22,6 @@ class BudgetGoalsActivity : AppCompatActivity() {
 
     private lateinit var firebaseRepository: FirebaseRepository
     private lateinit var binding: ActivityBudgetGoalsBinding
-    private lateinit var database: PocketWizeDatabase
-    private lateinit var sessionManager: SessionManager
 
     private var selectedMonthYear: String = ""
     private var categories: List<Category> = emptyList()
@@ -38,8 +32,6 @@ class BudgetGoalsActivity : AppCompatActivity() {
         binding = ActivityBudgetGoalsBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        database = PocketWizeDatabase.getDatabase(this)
-        sessionManager = SessionManager(this)
         firebaseRepository = FirebaseRepository()
 
         selectedMonthYear = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
@@ -96,44 +88,52 @@ class BudgetGoalsActivity : AppCompatActivity() {
     }
 
     private fun loadCategories() {
-        val userId = sessionManager.getUserId()
-
-        if (userId == -1) {
-            Toast.makeText(this, "Please log in again", Toast.LENGTH_SHORT).show()
-            return
-        }
-
         CoroutineScope(Dispatchers.IO).launch {
-            categories = database.categoryDao().getCategoriesForUser(userId)
+            try {
+                categories = firebaseRepository.getCategories()
 
-            withContext(Dispatchers.Main) {
                 val categoryNames = if (categories.isEmpty()) {
                     listOf("No categories available")
                 } else {
                     categories.map { it.name }
                 }
 
-                val adapter = ArrayAdapter(
-                    this@BudgetGoalsActivity,
-                    android.R.layout.simple_spinner_item,
-                    categoryNames
-                )
+                withContext(Dispatchers.Main) {
+                    val adapter = ArrayAdapter(
+                        this@BudgetGoalsActivity,
+                        android.R.layout.simple_spinner_item,
+                        categoryNames
+                    )
 
-                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                binding.spinnerCategoryLimit.adapter = adapter
+                    adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                    binding.spinnerCategoryLimit.adapter = adapter
+
+                    if (categories.isEmpty()) {
+                        Toast.makeText(
+                            this@BudgetGoalsActivity,
+                            "Please create a category first",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+
+                Log.d("PocketWize", "Categories loaded from Firebase: ${categories.size}")
+
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Could not load categories from Firebase", e)
+
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@BudgetGoalsActivity,
+                        "Could not load categories from Firebase: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
 
     private fun saveGoals() {
-        val userId = sessionManager.getUserId()
-
-        if (userId == -1) {
-            Toast.makeText(this, "Please log in again", Toast.LENGTH_SHORT).show()
-            finish()
-            return
-        }
-
         if (selectedMonthYear.isEmpty()) {
             Toast.makeText(this, "Please select a month", Toast.LENGTH_SHORT).show()
             return
@@ -201,110 +201,120 @@ class BudgetGoalsActivity : AppCompatActivity() {
 
         val selectedCategory = categories[selectedCategoryPosition]
 
-        val goal = BudgetGoal(
-            userId = userId,
-            minimumGoal = minimumGoal,
-            maximumGoal = maximumGoal,
-            monthYear = selectedMonthYear
-        )
-
-        val categoryBudgetLimit = CategoryBudgetLimit(
-            userId = userId,
-            categoryId = selectedCategory.categoryId,
-            categoryName = selectedCategory.name,
-            monthYear = selectedMonthYear,
-            limitAmount = categoryLimitAmount
-        )
-
         CoroutineScope(Dispatchers.IO).launch {
-            val goalResult = database.budgetGoalDao().insertGoal(goal)
+            try {
+                firebaseRepository.saveBudgetGoal(
+                    monthYear = selectedMonthYear,
+                    minimumGoal = minimumGoal,
+                    maximumGoal = maximumGoal
+                )
 
-            val savedGoal = goal.copy(
-                goalId = goalResult.toInt()
-            )
+                firebaseRepository.saveCategoryBudgetLimit(
+                    category = selectedCategory,
+                    monthYear = selectedMonthYear,
+                    limitAmount = categoryLimitAmount
+                )
 
-            database.categoryBudgetLimitDao().insertCategoryBudgetLimit(categoryBudgetLimit)
+                Log.d(
+                    "PocketWize",
+                    "Budget goal and category limit saved to Firebase for $selectedMonthYear"
+                )
 
-            firebaseRepository.saveBudgetGoal(savedGoal)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@BudgetGoalsActivity,
+                        "Budget goals and category limit saved online",
+                        Toast.LENGTH_SHORT
+                    ).show()
 
-            Log.d("PocketWize", "Budget goal saved locally and online with ID: $goalResult")
-            Log.d("PocketWize", "Category budget limit saved locally")
+                    binding.edtMinimumGoal.text.clear()
+                    binding.edtMaximumGoal.text.clear()
+                    binding.edtCategoryLimit.text.clear()
 
-            withContext(Dispatchers.Main) {
-                Toast.makeText(
-                    this@BudgetGoalsActivity,
-                    "Budget goals and category limit saved",
-                    Toast.LENGTH_SHORT
-                ).show()
+                    loadSavedGoal()
+                    loadSavedCategoryLimits()
+                }
 
-                binding.edtMinimumGoal.text.clear()
-                binding.edtMaximumGoal.text.clear()
-                binding.edtCategoryLimit.text.clear()
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Could not save budget goals to Firebase", e)
 
-                loadSavedGoal()
-                loadSavedCategoryLimits()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@BudgetGoalsActivity,
+                        "Could not save budget goals: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
 
     private fun loadSavedGoal() {
-        val userId = sessionManager.getUserId()
-
-        if (userId == -1) {
-            binding.txtSavedGoal.text = "Please log in again."
-            return
-        }
-
         if (selectedMonthYear.isEmpty()) {
             binding.txtSavedGoal.text = "No month selected yet."
             return
         }
 
         CoroutineScope(Dispatchers.IO).launch {
-            val goal = database.budgetGoalDao().getGoalForMonth(userId, selectedMonthYear)
+            try {
+                val goal = firebaseRepository.getBudgetGoalForMonth(selectedMonthYear)
 
-            val goalText = if (goal == null) {
-                "No goal saved for $selectedMonthYear yet."
-            } else {
-                "Month: ${goal.monthYear}\n" +
-                        "Minimum Goal: R${String.format("%.2f", goal.minimumGoal)}\n" +
-                        "Maximum Goal: R${String.format("%.2f", goal.maximumGoal)}"
-            }
+                val goalText = if (goal == null) {
+                    "No goal saved for $selectedMonthYear yet."
+                } else {
+                    "Month: ${goal.monthYear}\n" +
+                            "Minimum Goal: R${String.format("%.2f", goal.minimumGoal)}\n" +
+                            "Maximum Goal: R${String.format("%.2f", goal.maximumGoal)}"
+                }
 
-            withContext(Dispatchers.Main) {
-                binding.txtSavedGoal.text = goalText
+                withContext(Dispatchers.Main) {
+                    binding.txtSavedGoal.text = goalText
+                }
+
+                Log.d("PocketWize", "Budget goal loaded from Firebase for $selectedMonthYear")
+
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Could not load saved budget goal from Firebase", e)
+
+                withContext(Dispatchers.Main) {
+                    binding.txtSavedGoal.text = "Could not load saved goal from Firebase."
+                }
             }
         }
     }
 
     private fun loadSavedCategoryLimits() {
-        val userId = sessionManager.getUserId()
-
-        if (userId == -1) {
-            binding.txtSavedCategoryLimits.text = "Please log in again."
-            return
-        }
-
         if (selectedMonthYear.isEmpty()) {
             binding.txtSavedCategoryLimits.text = "No month selected yet."
             return
         }
 
         CoroutineScope(Dispatchers.IO).launch {
-            val limits = database.categoryBudgetLimitDao()
-                .getLimitsForMonth(userId, selectedMonthYear)
+            try {
+                val limits = firebaseRepository.getCategoryLimitsForMonth(selectedMonthYear)
 
-            val limitsText = if (limits.isEmpty()) {
-                "No category limits saved for $selectedMonthYear yet."
-            } else {
-                limits.joinToString(separator = "\n\n") { limit ->
-                    "${limit.categoryName}\n" +
-                            "Budget Limit: R${String.format("%.2f", limit.limitAmount)}"
+                val limitsText = if (limits.isEmpty()) {
+                    "No category limits saved for $selectedMonthYear yet."
+                } else {
+                    limits.joinToString(separator = "\n\n") { limit ->
+                        "${limit.categoryName}\n" +
+                                "Budget Limit: R${String.format("%.2f", limit.limitAmount)}"
+                    }
                 }
-            }
 
-            withContext(Dispatchers.Main) {
-                binding.txtSavedCategoryLimits.text = limitsText
+                withContext(Dispatchers.Main) {
+                    binding.txtSavedCategoryLimits.text = limitsText
+                }
+
+                Log.d("PocketWize", "Category limits loaded from Firebase for $selectedMonthYear")
+
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Could not load category limits from Firebase", e)
+
+                withContext(Dispatchers.Main) {
+                    binding.txtSavedCategoryLimits.text =
+                        "Could not load category limits from Firebase."
+                }
             }
         }
     }

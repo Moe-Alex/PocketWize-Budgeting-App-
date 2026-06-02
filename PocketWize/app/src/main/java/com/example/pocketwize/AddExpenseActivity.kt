@@ -9,24 +9,19 @@ import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import com.example.pocketwize.data.PocketWizeDatabase
 import com.example.pocketwize.databinding.ActivityAddExpenseBinding
+import com.example.pocketwize.firebase.FirebaseRepository
 import com.example.pocketwize.model.Category
-import com.example.pocketwize.model.Expense
-import com.example.pocketwize.utils.SessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
-import com.example.pocketwize.firebase.FirebaseRepository
 
 class AddExpenseActivity : AppCompatActivity() {
 
     private lateinit var firebaseRepository: FirebaseRepository
     private lateinit var binding: ActivityAddExpenseBinding
-    private lateinit var database: PocketWizeDatabase
-    private lateinit var sessionManager: SessionManager
 
     private var categories: List<Category> = emptyList()
 
@@ -63,8 +58,6 @@ class AddExpenseActivity : AppCompatActivity() {
         binding = ActivityAddExpenseBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        database = PocketWizeDatabase.getDatabase(this)
-        sessionManager = SessionManager(this)
         firebaseRepository = FirebaseRepository()
 
         loadCategories()
@@ -95,37 +88,44 @@ class AddExpenseActivity : AppCompatActivity() {
     }
 
     private fun loadCategories() {
-        val userId = sessionManager.getUserId()
-
-        if (userId == -1) {
-            Toast.makeText(this, "Please log in again", Toast.LENGTH_SHORT).show()
-            finish()
-            return
-        }
-
         CoroutineScope(Dispatchers.IO).launch {
-            categories = database.categoryDao().getCategoriesForUser(userId)
+            try {
+                categories = firebaseRepository.getCategories()
 
-            val categoryNames = if (categories.isEmpty()) {
-                listOf("No categories available")
-            } else {
-                categories.map { it.name }
-            }
+                val categoryNames = if (categories.isEmpty()) {
+                    listOf("No categories available")
+                } else {
+                    categories.map { it.name }
+                }
 
-            withContext(Dispatchers.Main) {
-                val adapter = ArrayAdapter(
-                    this@AddExpenseActivity,
-                    android.R.layout.simple_spinner_item,
-                    categoryNames
-                )
+                withContext(Dispatchers.Main) {
+                    val adapter = ArrayAdapter(
+                        this@AddExpenseActivity,
+                        android.R.layout.simple_spinner_item,
+                        categoryNames
+                    )
 
-                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                binding.spinnerCategories.adapter = adapter
+                    adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                    binding.spinnerCategories.adapter = adapter
 
-                if (categories.isEmpty()) {
+                    if (categories.isEmpty()) {
+                        Toast.makeText(
+                            this@AddExpenseActivity,
+                            "Please create a category first",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+
+                Log.d("PocketWize", "Categories loaded from Firebase: ${categories.size}")
+
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Could not load categories from Firebase", e)
+
+                withContext(Dispatchers.Main) {
                     Toast.makeText(
                         this@AddExpenseActivity,
-                        "Please create a category first",
+                        "Could not load categories from Firebase: ${e.message}",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -192,14 +192,6 @@ class AddExpenseActivity : AppCompatActivity() {
     }
 
     private fun saveExpense() {
-        val userId = sessionManager.getUserId()
-
-        if (userId == -1) {
-            Toast.makeText(this, "Please log in again", Toast.LENGTH_SHORT).show()
-            finish()
-            return
-        }
-
         if (categories.isEmpty()) {
             Toast.makeText(
                 this,
@@ -253,39 +245,43 @@ class AddExpenseActivity : AppCompatActivity() {
 
         val selectedCategory = categories[selectedPosition]
 
-        val expense = Expense(
-            userId = userId,
-            categoryId = selectedCategory.categoryId,
-            amount = amount,
-            date = selectedDate,
-            startTime = selectedStartTime,
-            endTime = selectedEndTime,
-            description = description,
-            photoUri = selectedPhotoUri?.toString()
-        )
-
         CoroutineScope(Dispatchers.IO).launch {
-            val result = database.expenseDao().insertExpense(expense)
+            try {
+                firebaseRepository.saveExpense(
+                    category = selectedCategory,
+                    amount = amount,
+                    date = selectedDate,
+                    startTime = selectedStartTime,
+                    endTime = selectedEndTime,
+                    description = description,
+                    photoUri = selectedPhotoUri?.toString()
+                )
 
-            val savedExpense = expense.copy(
-                expenseId = result.toInt()
-            )
+                Log.d(
+                    "PocketWize",
+                    "Expense saved to Firebase Realtime Database: R$amount for ${selectedCategory.name}"
+                )
 
-            firebaseRepository.saveExpense(
-                expense = savedExpense,
-                categoryName = selectedCategory.name
-            )
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@AddExpenseActivity,
+                        "Expense saved online",
+                        Toast.LENGTH_SHORT
+                    ).show()
 
-            Log.d("PocketWize", "Expense saved locally and online with ID: $result")
+                    clearForm()
+                }
 
-            withContext(Dispatchers.Main) {
-                Toast.makeText(
-                    this@AddExpenseActivity,
-                    "Expense saved",
-                    Toast.LENGTH_SHORT
-                ).show()
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Could not save expense to Firebase", e)
 
-                clearForm()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@AddExpenseActivity,
+                        "Could not save expense: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
