@@ -2,6 +2,7 @@ package com.example.pocketwize
 
 import android.app.DatePickerDialog
 import android.content.ContentValues
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -23,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import kotlin.math.abs
 
 class ReportsActivity : AppCompatActivity() {
 
@@ -113,107 +115,79 @@ class ReportsActivity : AppCompatActivity() {
                     selectedEndDate
                 )
 
-                val totalSpent = firebaseRepository.getTotalSpentForPeriod(
-                    selectedStartDate,
-                    selectedEndDate
-                )
-
-                val categoryTotals = firebaseRepository.getCategoryTotalsForPeriod(
-                    selectedStartDate,
-                    selectedEndDate
-                )
-
+                val totalSpent = expenses.sumOf { it.amount }
+                val categoryTotals = buildCategoryTotalsFromExpenses(expenses)
                 val categories = firebaseRepository.getCategories()
 
                 val startMonth = selectedStartDate.substring(0, 7)
                 val endMonth = selectedEndDate.substring(0, 7)
+                val selectedPeriod = "$selectedStartDate to $selectedEndDate"
 
-                val selectedMonth = if (startMonth == endMonth) {
-                    startMonth
-                } else {
-                    "$startMonth to $endMonth"
-                }
+                val minimumGoal = getGoalValueForSelectedPeriod(
+                    startMonth = startMonth,
+                    endMonth = endMonth,
+                    isMinimumGoal = true
+                )
 
-                val startGoal = firebaseRepository.getBudgetGoalForMonth(startMonth)
-                val endGoal = firebaseRepository.getBudgetGoalForMonth(endMonth)
-
-                val minimumGoal = if (startMonth == endMonth) {
-                    startGoal?.minimumGoal ?: 0.0
-                } else {
-                    ((startGoal?.minimumGoal ?: 0.0) + (endGoal?.minimumGoal ?: 0.0)) / 2
-                }
-
-                val maximumGoal = if (startMonth == endMonth) {
-                    startGoal?.maximumGoal ?: 0.0
-                } else {
-                    ((startGoal?.maximumGoal ?: 0.0) + (endGoal?.maximumGoal ?: 0.0)) / 2
-                }
-
-                Log.d(
-                    "PocketWize",
-                    "Firebase report read successful. Online expenses found: ${expenses.size}"
+                val maximumGoal = getGoalValueForSelectedPeriod(
+                    startMonth = startMonth,
+                    endMonth = endMonth,
+                    isMinimumGoal = false
                 )
 
                 val summaryText = buildSummaryText(expenses, totalSpent)
                 val categoryTotalsText = buildCategoryTotalsText(categoryTotals)
-                val progressText = buildGoalProgressText(
-                    totalSpent,
-                    minimumGoal,
-                    maximumGoal,
-                    selectedMonth
+
+                val goalProgressText = buildGoalProgressText(
+                    totalSpent = totalSpent,
+                    minimumGoal = minimumGoal,
+                    maximumGoal = maximumGoal,
+                    selectedPeriod = selectedPeriod
+                )
+
+                val progressPercentage = calculateGoalProgressPercentage(
+                    totalSpent = totalSpent,
+                    maximumGoal = maximumGoal
+                )
+
+                Log.d(
+                    "PocketWize",
+                    "Firebase report loaded. Expenses=${expenses.size}, Total=R$totalSpent, MinGoal=R$minimumGoal, MaxGoal=R$maximumGoal"
                 )
 
                 withContext(Dispatchers.Main) {
                     binding.txtReportSummary.text = summaryText
                     binding.txtCategoryTotals.text = categoryTotalsText
-                    binding.txtGoalProgress.text = progressText
+                    binding.txtGoalProgress.text = goalProgressText
+
+                    updateGoalProgressVisual(
+                        totalSpent = totalSpent,
+                        minimumGoal = minimumGoal,
+                        maximumGoal = maximumGoal,
+                        progressPercentage = progressPercentage
+                    )
 
                     binding.spendingGoalsGraph.setGraphData(
-                        categoryTotals,
-                        minimumGoal,
-                        maximumGoal,
-                        selectedMonth
+                        totals = categoryTotals,
+                        minGoal = minimumGoal,
+                        maxGoal = maximumGoal,
+                        period = selectedPeriod
                     )
 
                     binding.txtSelectedCategoryGoal.text =
-                        "Tap a category bar to view its spending and suggested goal range."
+                        "Tap a category bar to view how that category contributes to your selected period spending."
 
                     binding.spendingGoalsGraph.setOnCategoryClickListener { category ->
-                        val categoryPercentage = if (totalSpent > 0.0) {
-                            category.totalAmount / totalSpent
-                        } else {
-                            0.0
-                        }
-
-                        val categoryMinimumGoal = minimumGoal * categoryPercentage
-                        val categoryMaximumGoal = maximumGoal * categoryPercentage
-
-                        val categoryStatus = when {
-                            minimumGoal <= 0.0 && maximumGoal <= 0.0 ->
-                                "No goal has been set for this selected period."
-
-                            category.totalAmount < categoryMinimumGoal ->
-                                "This category is below its suggested goal range."
-
-                            category.totalAmount in categoryMinimumGoal..categoryMaximumGoal ->
-                                "This category is within its suggested goal range."
-
-                            else ->
-                                "This category is above its suggested goal range."
-                        }
-
                         binding.txtSelectedCategoryGoal.text =
-                            "Selected Category: ${category.categoryName}\n\n" +
-                                    "Goal Period: $selectedMonth\n" +
-                                    "Category Spending: R${String.format("%.2f", category.totalAmount)}\n\n" +
-                                    "Period Minimum Goal: R${String.format("%.2f", minimumGoal)}\n" +
-                                    "Period Maximum Goal: R${String.format("%.2f", maximumGoal)}\n\n" +
-                                    "Suggested Category Minimum: R${String.format("%.2f", categoryMinimumGoal)}\n" +
-                                    "Suggested Category Maximum: R${String.format("%.2f", categoryMaximumGoal)}\n\n" +
-                                    "Status: $categoryStatus"
+                            buildSelectedCategoryText(
+                                category = category,
+                                totalSpent = totalSpent,
+                                minimumGoal = minimumGoal,
+                                maximumGoal = maximumGoal,
+                                selectedPeriod = selectedPeriod
+                            )
                     }
 
-                    updateGoalProgressBar(totalSpent, maximumGoal)
                     buildExpenseBlocks(expenses, categories)
                 }
 
@@ -223,13 +197,17 @@ class ReportsActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         this@ReportsActivity,
-                        "Could not load report from Firebase: ${e.message}",
+                        "Could not load report: ${e.message}",
                         Toast.LENGTH_LONG
                     ).show()
 
-                    binding.txtReportSummary.text = "Could not load report from Firebase."
+                    binding.txtReportSummary.text = "Could not load report."
                     binding.txtCategoryTotals.text = "No category totals available."
                     binding.txtGoalProgress.text = "Could not load goal progress."
+                    binding.txtGoalProgressStatus.text = "REPORT ERROR"
+                    binding.txtGoalProgressPercent.text = "0% of maximum goal used"
+                    binding.txtGoalProgressStartLabel.text = "R0"
+                    binding.txtGoalProgressEndLabel.text = "Max goal: R0"
                     binding.progressGoalStatus.progress = 0
                     binding.layoutExpensesList.removeAllViews()
                 }
@@ -237,55 +215,208 @@ class ReportsActivity : AppCompatActivity() {
         }
     }
 
+    private suspend fun getGoalValueForSelectedPeriod(
+        startMonth: String,
+        endMonth: String,
+        isMinimumGoal: Boolean
+    ): Double {
+        val startGoal = firebaseRepository.getBudgetGoalForMonth(startMonth)
+
+        if (startMonth == endMonth) {
+            return if (isMinimumGoal) {
+                startGoal?.minimumGoal ?: 0.0
+            } else {
+                startGoal?.maximumGoal ?: 0.0
+            }
+        }
+
+        val endGoal = firebaseRepository.getBudgetGoalForMonth(endMonth)
+
+        val startValue = if (isMinimumGoal) {
+            startGoal?.minimumGoal ?: 0.0
+        } else {
+            startGoal?.maximumGoal ?: 0.0
+        }
+
+        val endValue = if (isMinimumGoal) {
+            endGoal?.minimumGoal ?: 0.0
+        } else {
+            endGoal?.maximumGoal ?: 0.0
+        }
+
+        return when {
+            startValue > 0.0 && endValue > 0.0 -> (startValue + endValue) / 2.0
+            startValue > 0.0 -> startValue
+            endValue > 0.0 -> endValue
+            else -> 0.0
+        }
+    }
+
+    private fun buildCategoryTotalsFromExpenses(
+        expenses: List<Expense>
+    ): List<CategoryTotal> {
+        return expenses
+            .groupBy { expense ->
+                if (expense.categoryName.isNotEmpty()) {
+                    expense.categoryName
+                } else {
+                    "Unknown Category"
+                }
+            }
+            .map { entry ->
+                CategoryTotal(
+                    categoryName = entry.key,
+                    totalAmount = entry.value.sumOf { it.amount }
+                )
+            }
+            .sortedByDescending { it.totalAmount }
+    }
+
+    private fun buildSelectedCategoryText(
+        category: CategoryTotal,
+        totalSpent: Double,
+        minimumGoal: Double,
+        maximumGoal: Double,
+        selectedPeriod: String
+    ): String {
+        val categoryShare = if (totalSpent > 0.0) {
+            category.totalAmount / totalSpent
+        } else {
+            0.0
+        }
+
+        val percentageText = if (totalSpent > 0.0) {
+            String.format("%.1f", categoryShare * 100)
+        } else {
+            "0.0"
+        }
+
+        val categoryStatus = when {
+            totalSpent <= 0.0 ->
+                "No spending was recorded for this selected period."
+
+            minimumGoal <= 0.0 && maximumGoal <= 0.0 ->
+                "This category contributed $percentageText% of total spending. No goals have been set for this period yet."
+
+            totalSpent < minimumGoal ->
+                "This category contributed $percentageText% of total spending while the overall spending is below the minimum goal."
+
+            totalSpent in minimumGoal..maximumGoal ->
+                "This category contributed $percentageText% of total spending while the overall spending is within the goal range."
+
+            else ->
+                "This category contributed $percentageText% of total spending while the overall spending is above the maximum goal."
+        }
+
+        return "Selected Category: ${category.categoryName}\n\n" +
+                "Selected Period: $selectedPeriod\n" +
+                "Category Spending: R${String.format("%.2f", category.totalAmount)}\n" +
+                "Share of Total Spending: $percentageText%\n\n" +
+                "Overall Minimum Goal: R${String.format("%.2f", minimumGoal)}\n" +
+                "Overall Maximum Goal: R${String.format("%.2f", maximumGoal)}\n\n" +
+                "Status: $categoryStatus"
+    }
+
     private fun buildGoalProgressText(
         totalSpent: Double,
         minimumGoal: Double,
         maximumGoal: Double,
-        selectedMonth: String
+        selectedPeriod: String
     ): String {
         if (minimumGoal <= 0.0 && maximumGoal <= 0.0) {
-            return "Period: $selectedMonth\n\n" +
-                    "No budget goal has been set for this selected period."
+            return "Selected Period: $selectedPeriod\n\n" +
+                    "No minimum or maximum spending goal has been saved for this period.\n\n" +
+                    "Set a monthly budget first so PocketWize can compare your spending against your goals."
         }
+
+        val differenceFromMinimum = minimumGoal - totalSpent
+        val differenceFromMaximum = totalSpent - maximumGoal
 
         return when {
             totalSpent < minimumGoal -> {
-                "Period: $selectedMonth\n\n" +
-                        "You are below your minimum spending goal.\n\n" +
-                        "Total spent: R${String.format("%.2f", totalSpent)}\n" +
-                        "Minimum goal: R${String.format("%.2f", minimumGoal)}\n" +
-                        "Maximum goal: R${String.format("%.2f", maximumGoal)}\n\n" +
-                        "Status: You are spending less than your planned minimum."
+                "Selected Period: $selectedPeriod\n\n" +
+                        "Total Spent: R${String.format("%.2f", totalSpent)}\n" +
+                        "Minimum Goal: R${String.format("%.2f", minimumGoal)}\n" +
+                        "Maximum Goal: R${String.format("%.2f", maximumGoal)}\n\n" +
+                        "You are R${String.format("%.2f", abs(differenceFromMinimum))} below your minimum spending goal."
             }
 
             totalSpent in minimumGoal..maximumGoal -> {
-                "Period: $selectedMonth\n\n" +
-                        "You are staying within your spending goals.\n\n" +
-                        "Total spent: R${String.format("%.2f", totalSpent)}\n" +
-                        "Minimum goal: R${String.format("%.2f", minimumGoal)}\n" +
-                        "Maximum goal: R${String.format("%.2f", maximumGoal)}\n\n" +
-                        "Status: Good progress. You are between your minimum and maximum goals."
+                "Selected Period: $selectedPeriod\n\n" +
+                        "Total Spent: R${String.format("%.2f", totalSpent)}\n" +
+                        "Minimum Goal: R${String.format("%.2f", minimumGoal)}\n" +
+                        "Maximum Goal: R${String.format("%.2f", maximumGoal)}\n\n" +
+                        "Good progress. Your spending is between your minimum and maximum goals."
             }
 
             else -> {
-                "Period: $selectedMonth\n\n" +
-                        "You are above your maximum spending goal.\n\n" +
-                        "Total spent: R${String.format("%.2f", totalSpent)}\n" +
-                        "Minimum goal: R${String.format("%.2f", minimumGoal)}\n" +
-                        "Maximum goal: R${String.format("%.2f", maximumGoal)}\n\n" +
-                        "Status: You have gone over your maximum goal."
+                "Selected Period: $selectedPeriod\n\n" +
+                        "Total Spent: R${String.format("%.2f", totalSpent)}\n" +
+                        "Minimum Goal: R${String.format("%.2f", minimumGoal)}\n" +
+                        "Maximum Goal: R${String.format("%.2f", maximumGoal)}\n\n" +
+                        "You are R${String.format("%.2f", abs(differenceFromMaximum))} over your maximum spending goal."
             }
         }
     }
 
-    private fun updateGoalProgressBar(totalSpent: Double, maximumGoal: Double) {
+    private fun calculateGoalProgressPercentage(
+        totalSpent: Double,
+        maximumGoal: Double
+    ): Int {
         if (maximumGoal <= 0.0) {
+            return 0
+        }
+
+        return ((totalSpent / maximumGoal) * 100).toInt().coerceIn(0, 100)
+    }
+
+    private fun updateGoalProgressVisual(
+        totalSpent: Double,
+        minimumGoal: Double,
+        maximumGoal: Double,
+        progressPercentage: Int
+    ) {
+        binding.progressGoalStatus.progress = progressPercentage
+
+        binding.txtGoalProgressStartLabel.text = "R0"
+        binding.txtGoalProgressEndLabel.text =
+            "Max goal: R${String.format("%.2f", maximumGoal)}"
+
+        if (minimumGoal <= 0.0 && maximumGoal <= 0.0) {
+            binding.txtGoalProgressStatus.text = "NO GOAL SET"
+            binding.txtGoalProgressPercent.text = "0% of maximum goal used"
             binding.progressGoalStatus.progress = 0
+            binding.progressGoalStatus.progressTintList = ColorStateList.valueOf(
+                getColor(R.color.pocket_hint)
+            )
             return
         }
 
-        val progress = ((totalSpent / maximumGoal) * 100).toInt().coerceIn(0, 100)
-        binding.progressGoalStatus.progress = progress
+        binding.txtGoalProgressPercent.text =
+            "$progressPercentage% of maximum goal used"
+
+        when {
+            totalSpent < minimumGoal -> {
+                binding.txtGoalProgressStatus.text = "BELOW MINIMUM"
+                binding.progressGoalStatus.progressTintList = ColorStateList.valueOf(
+                    getColor(R.color.pocket_dark_blue)
+                )
+            }
+
+            totalSpent in minimumGoal..maximumGoal -> {
+                binding.txtGoalProgressStatus.text = "WITHIN GOAL RANGE"
+                binding.progressGoalStatus.progressTintList = ColorStateList.valueOf(
+                    getColor(R.color.pocket_teal)
+                )
+            }
+
+            else -> {
+                binding.txtGoalProgressStatus.text = "ABOVE MAXIMUM"
+                binding.progressGoalStatus.progressTintList = ColorStateList.valueOf(
+                    getColor(android.R.color.holo_red_dark)
+                )
+            }
+        }
     }
 
     private fun buildSummaryText(
@@ -293,12 +424,15 @@ class ReportsActivity : AppCompatActivity() {
         totalSpent: Double
     ): String {
         return if (expenses.isEmpty()) {
-            "Period: $selectedStartDate to $selectedEndDate\n" +
+            "Selected Period: $selectedStartDate to $selectedEndDate\n" +
                     "No expenses found for this selected period."
         } else {
-            "Period: $selectedStartDate to $selectedEndDate\n" +
-                    "Number of Expenses: ${expenses.size}\n" +
-                    "Total Spent: R${String.format("%.2f", totalSpent)}"
+            val averageExpense = totalSpent / expenses.size
+
+            "Selected Period: $selectedStartDate to $selectedEndDate\n" +
+                    "Expenses Logged: ${expenses.size}\n" +
+                    "Total Spent: R${String.format("%.2f", totalSpent)}\n" +
+                    "Average Expense: R${String.format("%.2f", averageExpense)}"
         }
     }
 
@@ -308,8 +442,9 @@ class ReportsActivity : AppCompatActivity() {
         return if (categoryTotals.isEmpty()) {
             "No category totals found for this selected period."
         } else {
-            categoryTotals.joinToString(separator = "\n") { item ->
-                "${item.categoryName}: R${String.format("%.2f", item.totalAmount)}"
+            categoryTotals.joinToString(separator = "\n\n") { item ->
+                "${item.categoryName}\n" +
+                        "Amount Spent: R${String.format("%.2f", item.totalAmount)}"
             }
         }
     }

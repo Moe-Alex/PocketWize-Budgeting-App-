@@ -80,10 +80,24 @@ class MainActivity : AppCompatActivity() {
                     return@launch
                 }
 
-                firebaseRepository.createOrUpdateUserProfile(email)
-                sessionManager.saveUser(email, firebaseUid)
+                val profile = firebaseRepository.getUserProfile()
 
-                Log.d("PocketWize", "Firebase login successful for $email")
+                val username = if (profile?.username?.isNotEmpty() == true) {
+                    profile.username
+                } else {
+                    email.substringBefore("@")
+                }
+
+                sessionManager.saveUser(
+                    email = email,
+                    username = username,
+                    firebaseUid = firebaseUid
+                )
+
+                Log.d(
+                    "PocketWize",
+                    "Firebase login successful for $email with username $username"
+                )
 
                 Toast.makeText(
                     this@MainActivity,

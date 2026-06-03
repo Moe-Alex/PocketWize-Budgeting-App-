@@ -10,15 +10,20 @@ class SessionManager(context: Context) {
         Context.MODE_PRIVATE
     )
 
-    fun saveUser(email: String, firebaseUid: String) {
+    fun saveUser(email: String, username: String, firebaseUid: String) {
         sharedPreferences.edit()
             .putString("EMAIL", email)
+            .putString("USERNAME", username)
             .putString("FIREBASE_UID", firebaseUid)
             .apply()
     }
 
     fun getEmail(): String {
         return sharedPreferences.getString("EMAIL", "") ?: ""
+    }
+
+    fun getUsername(): String {
+        return sharedPreferences.getString("USERNAME", "") ?: ""
     }
 
     fun getFirebaseUid(): String {

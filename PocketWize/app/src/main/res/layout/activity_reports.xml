@@ -147,7 +147,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Tap a category bar to view the spending and goals for that month."
+            android:text="This graph shows the amount spent per category over your selected period. The minimum and maximum goal lines help compare your spending against your goals."
             android:textColor="@color/pocket_hint"
             android:textSize="14sp" />
 
@@ -175,31 +175,92 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="30dp"
-            android:text="Monthly Goal Progress"
+            android:text="Visual Spending Goal Progress"
             android:textColor="@color/pocket_text"
             android:textSize="21sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/txtGoalProgress"
+        <LinearLayout
+            android:id="@+id/goalProgressCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:background="@drawable/bg_form_card"
-            android:lineSpacingExtra="6dp"
-            android:padding="18dp"
-            android:text="Generate a report to see your monthly goal progress."
-            android:textColor="@color/pocket_text"
-            android:textSize="16sp" />
+            android:orientation="vertical"
+            android:padding="18dp">
 
-        <ProgressBar
-            android:id="@+id/progressGoalStatus"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="28dp"
-            android:layout_marginTop="14dp"
-            android:max="100"
-            android:progress="0" />
+            <TextView
+                android:id="@+id/txtGoalProgressStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="Generate a report"
+                android:textColor="@color/pocket_dark_blue"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtGoalProgressPercent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="0% of maximum goal used"
+                android:textColor="@color/pocket_text"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <ProgressBar
+                android:id="@+id/progressGoalStatus"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:layout_marginTop="16dp"
+                android:max="100"
+                android:minHeight="28dp"
+                android:progress="0"
+                android:progressTint="@color/pocket_teal"
+                android:progressBackgroundTint="@color/pocket_line" />
+
+            <LinearLayout
+                android:id="@+id/goalProgressLabelsRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/txtGoalProgressStartLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="R0"
+                    android:textColor="@color/pocket_hint"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/txtGoalProgressEndLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="end"
+                    android:text="Max goal: R0"
+                    android:textColor="@color/pocket_hint"
+                    android:textSize="13sp" />
+
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txtGoalProgress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:lineSpacingExtra="6dp"
+                android:text="Generate a report to visually compare your spending against your minimum and maximum goals."
+                android:textColor="@color/pocket_text"
+                android:textSize="16sp" />
+
+        </LinearLayout>
 
         <TextView
             android:id="@+id/txtReportResultsTitle"

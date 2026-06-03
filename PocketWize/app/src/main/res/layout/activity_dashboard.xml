@@ -13,18 +13,19 @@
         android:paddingStart="32dp"
         android:paddingEnd="32dp"
         android:paddingTop="28dp"
-        android:paddingBottom="32dp">
+        android:paddingBottom="38dp">
 
         <ImageView
             android:id="@+id/imgDashboardLogo"
-            android:layout_width="100dp"
-            android:layout_height="100dp"
+            android:layout_width="104dp"
+            android:layout_height="104dp"
             android:layout_gravity="center_horizontal"
             android:adjustViewBounds="true"
             android:contentDescription="PocketWize logo"
             android:src="@mipmap/ic_launcher" />
 
         <LinearLayout
+            android:id="@+id/logoTextRow"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
@@ -38,7 +39,7 @@
                 android:layout_height="wrap_content"
                 android:text="Pocket"
                 android:textColor="@color/pocket_dark_blue"
-                android:textSize="34sp"
+                android:textSize="36sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -47,8 +48,9 @@
                 android:layout_height="wrap_content"
                 android:text="Wize"
                 android:textColor="@color/pocket_teal"
-                android:textSize="34sp"
+                android:textSize="36sp"
                 android:textStyle="bold" />
+
         </LinearLayout>
 
         <TextView
@@ -65,39 +67,48 @@
             android:id="@+id/welcomeCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="30dp"
             android:background="@drawable/bg_dashboard_card"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="24dp">
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingTop="24dp"
+            android:paddingBottom="24dp">
 
             <TextView
                 android:id="@+id/txtWelcome"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="center"
                 android:text="Welcome"
                 android:textColor="@color/pocket_text"
-                android:textSize="18sp"
+                android:textSize="20sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/txtWelcomeSub"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
+                android:gravity="center"
                 android:text="Choose what you want to manage today."
                 android:textColor="@color/pocket_hint"
-                android:textSize="14sp" />
+                android:textSize="15sp" />
+
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/monthlySummaryCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="26dp"
             android:background="@drawable/bg_dashboard_card"
             android:orientation="vertical"
-            android:padding="22dp">
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingTop="24dp"
+            android:paddingBottom="24dp">
 
             <TextView
                 android:id="@+id/txtMonthlySummaryTitle"
@@ -105,28 +116,43 @@
                 android:layout_height="wrap_content"
                 android:text="Monthly Summary"
                 android:textColor="@color/pocket_text"
-                android:textSize="20sp"
+                android:textSize="23sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtMonthlySummarySubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="A quick overview of your spending this month."
+                android:textColor="@color/pocket_hint"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/txtMonthlySummary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:lineSpacingExtra="6dp"
-                android:text="This Month\nTotal Spent: R0.00\nExpenses Logged: 0\nTop Category: None"
+                android:layout_marginTop="18dp"
+                android:background="@drawable/bg_category_card"
+                android:lineSpacingExtra="7dp"
+                android:padding="18dp"
+                android:text="This Month: 2026-06\nTotal Spent: R0.00\nExpenses Logged: 0\nTop Category: None"
                 android:textColor="@color/pocket_text"
-                android:textSize="16sp" />
+                android:textSize="17sp" />
+
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/categoryBalanceCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
+            android:layout_marginTop="26dp"
             android:background="@drawable/bg_dashboard_card"
             android:orientation="vertical"
-            android:padding="22dp">
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingTop="24dp"
+            android:paddingBottom="24dp">
 
             <TextView
                 android:id="@+id/txtCategoryBalanceTitle"
@@ -134,18 +160,30 @@
                 android:layout_height="wrap_content"
                 android:text="Remaining Balance Per Category"
                 android:textColor="@color/pocket_text"
-                android:textSize="20sp"
+                android:textSize="23sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtCategoryBalanceSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="See how much is still available in your saved category limits."
+                android:textColor="@color/pocket_hint"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/txtCategoryBalance"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:lineSpacingExtra="6dp"
+                android:layout_marginTop="18dp"
+                android:background="@drawable/bg_category_card"
+                android:lineSpacingExtra="7dp"
+                android:padding="18dp"
                 android:text="Set category limits to view remaining balances."
                 android:textColor="@color/pocket_text"
-                android:textSize="16sp" />
+                android:textSize="17sp" />
+
         </LinearLayout>
 
         <TextView
@@ -153,10 +191,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="34dp"
             android:text="Quick Actions"
             android:textColor="@color/pocket_text"
-            android:textSize="18sp"
+            android:textSize="20sp"
             android:textStyle="bold" />
 
         <Button
@@ -189,7 +227,19 @@
             android:layout_height="60dp"
             android:layout_marginTop="20dp"
             android:background="@drawable/bg_teal_button"
-            android:text="Set Budget Goals"
+            android:text="Set Monthly Budget"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnCategoryLimit"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_teal_button"
+            android:text="Set Category Limit"
             android:textAllCaps="false"
             android:textColor="@color/white"
             android:textSize="16sp"
@@ -212,7 +262,7 @@
             android:layout_width="match_parent"
             android:layout_height="60dp"
             android:layout_marginTop="34dp"
-            android:background="@drawable/bg_red_button"
+            android:background="@drawable/bg_teal_button"
             android:text="Log Out"
             android:textAllCaps="false"
             android:textColor="@color/white"

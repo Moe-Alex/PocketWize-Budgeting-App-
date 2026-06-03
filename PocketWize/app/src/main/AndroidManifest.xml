@@ -22,6 +22,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".CategoryLimitActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".AddExpenseActivity"
             android:exported="false" />
 

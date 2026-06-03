@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.example.pocketwize.databinding.ActivityDashboardBinding
 import com.example.pocketwize.firebase.FirebaseRepository
+import com.example.pocketwize.model.CategoryBudgetLimit
 import com.example.pocketwize.model.CategoryTotal
 import com.example.pocketwize.utils.SessionManager
 import com.google.firebase.auth.FirebaseAuth
@@ -46,8 +47,14 @@ class DashboardActivity : AppCompatActivity() {
             return
         }
 
+        val username = sessionManager.getUsername()
         val email = sessionManager.getEmail()
-        binding.txtWelcome.text = "Welcome, $email"
+
+        binding.txtWelcome.text = if (username.isNotEmpty()) {
+            "Welcome, $username"
+        } else {
+            "Welcome, ${email.substringBefore("@")}"
+        }
 
         binding.btnCreateCategory.setOnClickListener {
             startActivity(Intent(this, CategoryActivity::class.java))
@@ -59,6 +66,10 @@ class DashboardActivity : AppCompatActivity() {
 
         binding.btnBudgetGoals.setOnClickListener {
             startActivity(Intent(this, BudgetGoalsActivity::class.java))
+        }
+
+        binding.btnCategoryLimit.setOnClickListener {
+            startActivity(Intent(this, CategoryLimitActivity::class.java))
         }
 
         binding.btnViewReports.setOnClickListener {
@@ -131,7 +142,7 @@ class DashboardActivity : AppCompatActivity() {
 
                 Log.d(
                     "PocketWize",
-                    "Dashboard data loaded from Firebase for $currentMonth"
+                    "Dashboard loaded. Month=$currentMonth Total=R$totalSpent Expenses=$expenseCount"
                 )
 
                 withContext(Dispatchers.Main) {
@@ -140,7 +151,7 @@ class DashboardActivity : AppCompatActivity() {
                 }
 
             } catch (e: Exception) {
-                Log.e("PocketWize", "Could not load dashboard data from Firebase", e)
+                Log.e("PocketWize", "Could not load dashboard data", e)
 
                 withContext(Dispatchers.Main) {
                     binding.txtMonthlySummary.text =
@@ -150,48 +161,11 @@ class DashboardActivity : AppCompatActivity() {
                                 "Top Category: None"
 
                     binding.txtCategoryBalance.text =
-                        "Could not load dashboard data from Firebase.\n\n" +
+                        "Could not load dashboard data.\n\n" +
                                 "Please check your internet connection and try again."
                 }
             }
         }
-    }
-
-    private suspend fun buildCategoryBalanceText(
-        currentMonth: String,
-        startDate: String,
-        endDate: String,
-        categoryLimits: List<com.example.pocketwize.model.CategoryBudgetLimit>
-    ): String {
-        if (categoryLimits.isEmpty()) {
-            return "No category limits saved for $currentMonth yet.\n\n" +
-                    "Go to Set Budget Goals to add category limits."
-        }
-
-        val builder = StringBuilder()
-
-        for (limit in categoryLimits) {
-            val categorySpent = firebaseRepository.getTotalSpentForCategoryPeriod(
-                categoryId = limit.categoryId,
-                startDate = startDate,
-                endDate = endDate
-            )
-
-            val remaining = limit.limitAmount - categorySpent
-
-            val status = when {
-                remaining > 0.0 -> "Remaining: R${String.format("%.2f", remaining)}"
-                remaining == 0.0 -> "Remaining: R0.00"
-                else -> "Overspent by: R${String.format("%.2f", abs(remaining))}"
-            }
-
-            builder.append("${limit.categoryName} budget: R${String.format("%.2f", limit.limitAmount)}\n")
-            builder.append("Spent: R${String.format("%.2f", categorySpent)}\n")
-            builder.append(status)
-            builder.append("\n\n")
-        }
-
-        return builder.toString().trim()
     }
 
     private fun buildMonthlySummaryText(
@@ -206,6 +180,43 @@ class DashboardActivity : AppCompatActivity() {
                 "Total Spent: R${String.format("%.2f", totalSpent)}\n" +
                 "Expenses Logged: $expenseCount\n" +
                 "Top Category: $topCategory"
+    }
+
+    private suspend fun buildCategoryBalanceText(
+        currentMonth: String,
+        startDate: String,
+        endDate: String,
+        categoryLimits: List<CategoryBudgetLimit>
+    ): String {
+        if (categoryLimits.isEmpty()) {
+            return "No category limits saved for $currentMonth yet.\n\n" +
+                    "Go to Set Category Limit to add limits."
+        }
+
+        val builder = StringBuilder()
+
+        categoryLimits.forEach { limit ->
+            val categorySpent = firebaseRepository.getTotalSpentForCategoryPeriod(
+                categoryId = limit.categoryId,
+                startDate = startDate,
+                endDate = endDate
+            )
+
+            val remaining = limit.limitAmount - categorySpent
+
+            builder.append("${limit.categoryName} budget: R${String.format("%.2f", limit.limitAmount)}\n")
+            builder.append("Spent: R${String.format("%.2f", categorySpent)}\n")
+
+            if (remaining >= 0.0) {
+                builder.append("Remaining: R${String.format("%.2f", remaining)}")
+            } else {
+                builder.append("Over budget: R${String.format("%.2f", abs(remaining))}")
+            }
+
+            builder.append("\n\n")
+        }
+
+        return builder.toString().trim()
     }
 
     private fun getLastDateOfMonth(monthYear: String): String {

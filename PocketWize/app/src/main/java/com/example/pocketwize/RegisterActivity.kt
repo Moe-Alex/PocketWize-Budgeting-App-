@@ -38,16 +38,27 @@ class RegisterActivity : AppCompatActivity() {
     }
 
     private fun registerUser() {
-        val email = binding.edtRegisterUsername.text.toString().trim()
+        val username = binding.edtRegisterUsername.text.toString().trim()
+        val email = binding.edtRegisterEmail.text.toString().trim()
         val password = binding.edtRegisterPassword.text.toString().trim()
 
+        if (username.isEmpty()) {
+            binding.edtRegisterUsername.error = "Please enter a username"
+            return
+        }
+
+        if (username.length < 3) {
+            binding.edtRegisterUsername.error = "Username must be at least 3 characters"
+            return
+        }
+
         if (email.isEmpty()) {
-            binding.edtRegisterUsername.error = "Please enter your email address"
+            binding.edtRegisterEmail.error = "Please enter your email address"
             return
         }
 
         if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            binding.edtRegisterUsername.error = "Please enter a valid email address"
+            binding.edtRegisterEmail.error = "Please enter a valid email address"
             return
         }
 
@@ -64,9 +75,13 @@ class RegisterActivity : AppCompatActivity() {
         CoroutineScope(Dispatchers.Main).launch {
             try {
                 auth.createUserWithEmailAndPassword(email, password).await()
-                firebaseRepository.createOrUpdateUserProfile(email)
 
-                Log.d("PocketWize", "Firebase account registered for $email")
+                firebaseRepository.createOrUpdateUserProfile(
+                    email = email,
+                    username = username
+                )
+
+                Log.d("PocketWize", "Firebase account registered for $email with username $username")
 
                 Toast.makeText(
                     this@RegisterActivity,

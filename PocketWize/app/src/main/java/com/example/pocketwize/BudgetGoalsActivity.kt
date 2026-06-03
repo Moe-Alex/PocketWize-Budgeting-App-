@@ -1,14 +1,25 @@
 package com.example.pocketwize
 
 import android.app.DatePickerDialog
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.text.InputType
 import android.util.Log
-import android.widget.ArrayAdapter
+import android.view.Gravity
+import android.view.View
+import android.view.Window
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.example.pocketwize.databinding.ActivityBudgetGoalsBinding
 import com.example.pocketwize.firebase.FirebaseRepository
-import com.example.pocketwize.model.Category
+import com.example.pocketwize.model.BudgetGoal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,7 +35,7 @@ class BudgetGoalsActivity : AppCompatActivity() {
     private lateinit var binding: ActivityBudgetGoalsBinding
 
     private var selectedMonthYear: String = ""
-    private var categories: List<Category> = emptyList()
+    private var currentGoal: BudgetGoal? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,23 +53,30 @@ class BudgetGoalsActivity : AppCompatActivity() {
         }
 
         binding.btnSaveGoals.setOnClickListener {
-            saveGoals()
+            saveMonthlyBudget()
         }
 
         binding.btnBackGoals.setOnClickListener {
             finish()
         }
 
-        loadCategories()
+        binding.btnEditMonthlyGoal.setOnClickListener {
+            currentGoal?.let { goal ->
+                showEditMonthlyGoalDialog(goal)
+            }
+        }
+
+        binding.btnDeleteMonthlyGoal.setOnClickListener {
+            currentGoal?.let { goal ->
+                showDeleteMonthlyGoalDialog(goal)
+            }
+        }
+
         loadSavedGoal()
-        loadSavedCategoryLimits()
     }
 
     private fun showMonthPicker() {
         val calendar = Calendar.getInstance()
-
-        val year = calendar.get(Calendar.YEAR)
-        val month = calendar.get(Calendar.MONTH)
 
         val datePickerDialog = DatePickerDialog(
             this,
@@ -73,67 +91,19 @@ class BudgetGoalsActivity : AppCompatActivity() {
 
                 binding.edtMinimumGoal.text.clear()
                 binding.edtMaximumGoal.text.clear()
-                binding.edtCategoryLimit.text.clear()
 
                 loadSavedGoal()
-                loadSavedCategoryLimits()
             },
-            year,
-            month,
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH),
             1
         )
 
-        datePickerDialog.setTitle("Select Goal Month")
+        datePickerDialog.setTitle("Select Budget Month")
         datePickerDialog.show()
     }
 
-    private fun loadCategories() {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                categories = firebaseRepository.getCategories()
-
-                val categoryNames = if (categories.isEmpty()) {
-                    listOf("No categories available")
-                } else {
-                    categories.map { it.name }
-                }
-
-                withContext(Dispatchers.Main) {
-                    val adapter = ArrayAdapter(
-                        this@BudgetGoalsActivity,
-                        android.R.layout.simple_spinner_item,
-                        categoryNames
-                    )
-
-                    adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                    binding.spinnerCategoryLimit.adapter = adapter
-
-                    if (categories.isEmpty()) {
-                        Toast.makeText(
-                            this@BudgetGoalsActivity,
-                            "Please create a category first",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-
-                Log.d("PocketWize", "Categories loaded from Firebase: ${categories.size}")
-
-            } catch (e: Exception) {
-                Log.e("PocketWize", "Could not load categories from Firebase", e)
-
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(
-                        this@BudgetGoalsActivity,
-                        "Could not load categories from Firebase: ${e.message}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-    }
-
-    private fun saveGoals() {
+    private fun saveMonthlyBudget() {
         if (selectedMonthYear.isEmpty()) {
             Toast.makeText(this, "Please select a month", Toast.LENGTH_SHORT).show()
             return
@@ -141,26 +111,19 @@ class BudgetGoalsActivity : AppCompatActivity() {
 
         val minimumText = binding.edtMinimumGoal.text.toString().trim()
         val maximumText = binding.edtMaximumGoal.text.toString().trim()
-        val categoryLimitText = binding.edtCategoryLimit.text.toString().trim()
 
         if (minimumText.isEmpty()) {
-            binding.edtMinimumGoal.error = "Please enter a minimum goal"
+            binding.edtMinimumGoal.error = "Please enter a minimum monthly goal"
             return
         }
 
         if (maximumText.isEmpty()) {
-            binding.edtMaximumGoal.error = "Please enter a maximum goal"
-            return
-        }
-
-        if (categoryLimitText.isEmpty()) {
-            binding.edtCategoryLimit.error = "Please enter a category limit"
+            binding.edtMaximumGoal.error = "Please enter a maximum monthly goal"
             return
         }
 
         val minimumGoal = minimumText.toDoubleOrNull()
         val maximumGoal = maximumText.toDoubleOrNull()
-        val categoryLimitAmount = categoryLimitText.toDoubleOrNull()
 
         if (minimumGoal == null || minimumGoal < 0) {
             binding.edtMinimumGoal.error = "Please enter a valid minimum goal"
@@ -172,34 +135,11 @@ class BudgetGoalsActivity : AppCompatActivity() {
             return
         }
 
-        if (categoryLimitAmount == null || categoryLimitAmount <= 0) {
-            binding.edtCategoryLimit.error = "Please enter a valid category limit"
-            return
-        }
-
         if (minimumGoal > maximumGoal) {
             binding.edtMinimumGoal.error = "Minimum goal cannot be higher than maximum goal"
             binding.edtMaximumGoal.error = "Maximum goal must be higher than minimum goal"
             return
         }
-
-        if (categories.isEmpty()) {
-            Toast.makeText(
-                this,
-                "Please create a category before setting category limits",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-
-        val selectedCategoryPosition = binding.spinnerCategoryLimit.selectedItemPosition
-
-        if (selectedCategoryPosition < 0 || selectedCategoryPosition >= categories.size) {
-            Toast.makeText(this, "Please select a valid category", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val selectedCategory = categories[selectedCategoryPosition]
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -209,39 +149,28 @@ class BudgetGoalsActivity : AppCompatActivity() {
                     maximumGoal = maximumGoal
                 )
 
-                firebaseRepository.saveCategoryBudgetLimit(
-                    category = selectedCategory,
-                    monthYear = selectedMonthYear,
-                    limitAmount = categoryLimitAmount
-                )
-
-                Log.d(
-                    "PocketWize",
-                    "Budget goal and category limit saved to Firebase for $selectedMonthYear"
-                )
+                Log.d("PocketWize", "Monthly budget saved for $selectedMonthYear")
 
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         this@BudgetGoalsActivity,
-                        "Budget goals and category limit saved online",
+                        "Monthly budget saved",
                         Toast.LENGTH_SHORT
                     ).show()
 
                     binding.edtMinimumGoal.text.clear()
                     binding.edtMaximumGoal.text.clear()
-                    binding.edtCategoryLimit.text.clear()
 
                     loadSavedGoal()
-                    loadSavedCategoryLimits()
                 }
 
             } catch (e: Exception) {
-                Log.e("PocketWize", "Could not save budget goals to Firebase", e)
+                Log.e("PocketWize", "Could not save monthly budget", e)
 
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         this@BudgetGoalsActivity,
-                        "Could not save budget goals: ${e.message}",
+                        "Could not save monthly budget: ${e.message}",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -252,15 +181,17 @@ class BudgetGoalsActivity : AppCompatActivity() {
     private fun loadSavedGoal() {
         if (selectedMonthYear.isEmpty()) {
             binding.txtSavedGoal.text = "No month selected yet."
+            binding.layoutSavedGoalButtons.visibility = View.GONE
             return
         }
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val goal = firebaseRepository.getBudgetGoalForMonth(selectedMonthYear)
+                currentGoal = goal
 
                 val goalText = if (goal == null) {
-                    "No goal saved for $selectedMonthYear yet."
+                    "No monthly budget saved for $selectedMonthYear yet."
                 } else {
                     "Month: ${goal.monthYear}\n" +
                             "Minimum Goal: R${String.format("%.2f", goal.minimumGoal)}\n" +
@@ -269,53 +200,279 @@ class BudgetGoalsActivity : AppCompatActivity() {
 
                 withContext(Dispatchers.Main) {
                     binding.txtSavedGoal.text = goalText
+                    binding.layoutSavedGoalButtons.visibility = if (goal == null) {
+                        View.GONE
+                    } else {
+                        View.VISIBLE
+                    }
                 }
 
-                Log.d("PocketWize", "Budget goal loaded from Firebase for $selectedMonthYear")
-
             } catch (e: Exception) {
-                Log.e("PocketWize", "Could not load saved budget goal from Firebase", e)
+                Log.e("PocketWize", "Could not load monthly budget", e)
 
                 withContext(Dispatchers.Main) {
-                    binding.txtSavedGoal.text = "Could not load saved goal from Firebase."
+                    binding.txtSavedGoal.text = "Could not load saved monthly budget."
+                    binding.layoutSavedGoalButtons.visibility = View.GONE
                 }
             }
         }
     }
 
-    private fun loadSavedCategoryLimits() {
-        if (selectedMonthYear.isEmpty()) {
-            binding.txtSavedCategoryLimits.text = "No month selected yet."
-            return
+    private fun showEditMonthlyGoalDialog(goal: BudgetGoal) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setBackgroundResource(R.drawable.bg_dashboard_card)
+        container.setPadding(dpToPx(24), dpToPx(24), dpToPx(24), dpToPx(24))
+
+        val title = createDialogTitle("Edit Monthly Budget")
+        val subtitle = createDialogSubtitle("Update your minimum and maximum goal for ${goal.monthYear}.")
+
+        val minimumInput = createDialogInput("Minimum goal")
+        minimumInput.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        minimumInput.setText(goal.minimumGoal.toString())
+
+        val maximumInput = createDialogInput("Maximum goal")
+        maximumInput.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        maximumInput.setText(goal.maximumGoal.toString())
+
+        val buttonRow = createDialogButtonRow()
+        val cancelButton = createDialogActionButton("Cancel")
+        val saveButton = createDialogActionButton("Save")
+
+        cancelButton.setOnClickListener {
+            dialog.dismiss()
         }
 
+        saveButton.setOnClickListener {
+            val newMinimum = minimumInput.text.toString().trim().toDoubleOrNull()
+            val newMaximum = maximumInput.text.toString().trim().toDoubleOrNull()
+
+            if (newMinimum == null || newMinimum < 0) {
+                Toast.makeText(this, "Please enter a valid minimum goal", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            if (newMaximum == null || newMaximum <= 0) {
+                Toast.makeText(this, "Please enter a valid maximum goal", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            if (newMinimum > newMaximum) {
+                Toast.makeText(this, "Minimum goal cannot be higher than maximum goal", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            updateMonthlyGoal(goal.monthYear, newMinimum, newMaximum)
+            dialog.dismiss()
+        }
+
+        buttonRow.addView(cancelButton)
+        buttonRow.addView(saveButton)
+
+        container.addView(title)
+        container.addView(subtitle)
+        container.addView(minimumInput)
+        container.addView(maximumInput)
+        container.addView(buttonRow)
+
+        dialog.setContentView(container)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        dialog.show()
+
+        val width = (resources.displayMetrics.widthPixels * 0.88).toInt()
+        dialog.window?.setLayout(width, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun updateMonthlyGoal(monthYear: String, minimumGoal: Double, maximumGoal: Double) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val limits = firebaseRepository.getCategoryLimitsForMonth(selectedMonthYear)
+                firebaseRepository.saveBudgetGoal(
+                    monthYear = monthYear,
+                    minimumGoal = minimumGoal,
+                    maximumGoal = maximumGoal
+                )
 
-                val limitsText = if (limits.isEmpty()) {
-                    "No category limits saved for $selectedMonthYear yet."
-                } else {
-                    limits.joinToString(separator = "\n\n") { limit ->
-                        "${limit.categoryName}\n" +
-                                "Budget Limit: R${String.format("%.2f", limit.limitAmount)}"
-                    }
-                }
+                Log.d("PocketWize", "Monthly budget updated for $monthYear")
 
                 withContext(Dispatchers.Main) {
-                    binding.txtSavedCategoryLimits.text = limitsText
-                }
+                    Toast.makeText(
+                        this@BudgetGoalsActivity,
+                        "Monthly budget updated",
+                        Toast.LENGTH_SHORT
+                    ).show()
 
-                Log.d("PocketWize", "Category limits loaded from Firebase for $selectedMonthYear")
+                    loadSavedGoal()
+                }
 
             } catch (e: Exception) {
-                Log.e("PocketWize", "Could not load category limits from Firebase", e)
+                Log.e("PocketWize", "Could not update monthly budget", e)
 
                 withContext(Dispatchers.Main) {
-                    binding.txtSavedCategoryLimits.text =
-                        "Could not load category limits from Firebase."
+                    Toast.makeText(
+                        this@BudgetGoalsActivity,
+                        "Could not update monthly budget: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }
+    }
+
+    private fun showDeleteMonthlyGoalDialog(goal: BudgetGoal) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setBackgroundResource(R.drawable.bg_dashboard_card)
+        container.setPadding(dpToPx(24), dpToPx(24), dpToPx(24), dpToPx(24))
+
+        val title = createDialogTitle("Delete Monthly Budget")
+
+        val message = TextView(this)
+        message.text =
+            "Are you sure you want to delete the monthly budget for ${goal.monthYear}?\n\n" +
+                    "This will remove the minimum and maximum goal for this month."
+        message.setTextColor(getColor(R.color.pocket_text))
+        message.textSize = 16f
+        message.setPadding(0, dpToPx(12), 0, dpToPx(24))
+
+        val buttonRow = createDialogButtonRow()
+        val cancelButton = createDialogActionButton("Cancel")
+        val deleteButton = createDialogActionButton("Delete")
+
+        cancelButton.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        deleteButton.setOnClickListener {
+            deleteMonthlyGoal(goal.monthYear)
+            dialog.dismiss()
+        }
+
+        buttonRow.addView(cancelButton)
+        buttonRow.addView(deleteButton)
+
+        container.addView(title)
+        container.addView(message)
+        container.addView(buttonRow)
+
+        dialog.setContentView(container)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        dialog.show()
+
+        val width = (resources.displayMetrics.widthPixels * 0.88).toInt()
+        dialog.window?.setLayout(width, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun deleteMonthlyGoal(monthYear: String) {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                firebaseRepository.deleteBudgetGoal(monthYear)
+
+                Log.d("PocketWize", "Monthly budget deleted for $monthYear")
+
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@BudgetGoalsActivity,
+                        "Monthly budget deleted",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    loadSavedGoal()
+                }
+
+            } catch (e: Exception) {
+                Log.e("PocketWize", "Could not delete monthly budget", e)
+
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@BudgetGoalsActivity,
+                        "Could not delete monthly budget: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun createDialogTitle(text: String): TextView {
+        val title = TextView(this)
+        title.text = text
+        title.setTextColor(getColor(R.color.pocket_text))
+        title.textSize = 24f
+        title.setTypeface(null, Typeface.BOLD)
+
+        return title
+    }
+
+    private fun createDialogSubtitle(text: String): TextView {
+        val subtitle = TextView(this)
+        subtitle.text = text
+        subtitle.setTextColor(getColor(R.color.pocket_hint))
+        subtitle.textSize = 15f
+        subtitle.setPadding(0, dpToPx(8), 0, dpToPx(18))
+
+        return subtitle
+    }
+
+    private fun createDialogInput(hint: String): EditText {
+        val editText = EditText(this)
+        editText.hint = hint
+        editText.textSize = 17f
+        editText.setTextColor(getColor(R.color.pocket_text))
+        editText.setHintTextColor(getColor(R.color.pocket_hint))
+        editText.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            getColor(R.color.pocket_line)
+        )
+        editText.setPadding(dpToPx(8), dpToPx(14), dpToPx(8), dpToPx(8))
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.setMargins(0, dpToPx(12), 0, 0)
+        editText.layoutParams = params
+
+        return editText
+    }
+
+    private fun createDialogButtonRow(): LinearLayout {
+        val buttonRow = LinearLayout(this)
+        buttonRow.orientation = LinearLayout.HORIZONTAL
+        buttonRow.gravity = Gravity.CENTER
+        buttonRow.weightSum = 2f
+        buttonRow.setPadding(0, dpToPx(22), 0, 0)
+
+        return buttonRow
+    }
+
+    private fun createDialogActionButton(buttonText: String): Button {
+        val button = Button(this)
+        button.text = buttonText
+        button.isAllCaps = false
+        button.setTextColor(getColor(R.color.white))
+        button.textSize = 15f
+        button.setTypeface(null, Typeface.BOLD)
+        button.setBackgroundResource(R.drawable.bg_teal_button)
+
+        val params = LinearLayout.LayoutParams(
+            0,
+            dpToPx(52),
+            1f
+        )
+        params.setMargins(dpToPx(5), 0, dpToPx(5), 0)
+        button.layoutParams = params
+
+        return button
+    }
+
+    private fun dpToPx(dp: Int): Int {
+        return (dp * resources.displayMetrics.density).toInt()
     }
 }
