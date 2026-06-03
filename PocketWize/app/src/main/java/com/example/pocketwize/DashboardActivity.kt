@@ -72,6 +72,10 @@ class DashboardActivity : AppCompatActivity() {
             startActivity(Intent(this, CategoryLimitActivity::class.java))
         }
 
+        binding.btnCalculator.setOnClickListener {
+            startActivity(Intent(this, CalculatorActivity::class.java))
+        }
+
         binding.btnViewReports.setOnClickListener {
             startActivity(Intent(this, ReportsActivity::class.java))
         }

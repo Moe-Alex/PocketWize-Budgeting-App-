@@ -246,6 +246,18 @@
             android:textStyle="bold" />
 
         <Button
+            android:id="@+id/btnCalculator"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_teal_button"
+            android:text="Calculator"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <Button
             android:id="@+id/btnViewReports"
             android:layout_width="match_parent"
             android:layout_height="60dp"
