@@ -8,8 +8,8 @@
 
 ---
 
-**Github Link:** https://github.com/EMGPRS/part3-final-poe-ST10453511-Moe.git
-**YouTube Video:** 
+- **Github Link:** https://github.com/EMGPRS/part3-final-poe-ST10453511-Moe.git
+- **YouTube Video:** https://youtu.be/T8Y-QxlG1JI?si=b9FpcXR4DlbvjeI1
 
 ---
 
